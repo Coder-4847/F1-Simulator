@@ -24,7 +24,7 @@ export function racingPath(track){
   const path={points,step};paths.set(track,path);return path;
 }
 export function linePoint(track,distance){
-  const {points,step}=racingPath(track),n=mod(distance,track.length)/step,i=Math.floor(n),t=n-i,a=points[i],b=points[(i+1)%points.length];
+  const {points,step}=racingPath(track),n=mod(distance,track.length)/step,i=Math.min(points.length-1,Math.floor(n)),t=n-i,a=points[i],b=points[(i+1)%points.length];
   return {y:a.y+(b.y-a.y)*t,slope:a.slope,x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,yaw:a.yaw+angleDiff(b.yaw,a.yaw)*t,curvature:a.curvature+(b.curvature-a.curvature)*t,offset:a.offset+(b.offset-a.offset)*t};
 }
 // Fastest speed here that still allows braking for everything ahead.
