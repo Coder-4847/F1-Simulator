@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PRESETS,atTrack,buildTrack,defaultState} from '../src/core.js';
+import {linePoint} from '../src/racing-line.js';
+import {mod,PRESETS,atTrack,buildTrack,defaultState} from '../src/core.js';
 import {createRace,recover,requestPit,standings,stepRace} from '../src/race.js';
 import {footprintClearance,resetWorld,surfaceAt} from '../src/world.js';
 import {PIT,boxAt,boxOffset,fromLine,inPitLane,laneOffset,tapPit} from '../src/pit-lane.js';
@@ -67,3 +68,7 @@ test('the race engineer speaks rarely and answers pit calls at once',()=>{
 });
 test('old camera settings still work and the halo view is gone',()=>{assert.equal(validCamera('halo'),'chase');assert.equal(validCamera('tcam'),'tcam');assert.ok(!CAMERAS.some(c=>c[0]==='halo'));assert.equal(pitView({pit:null}),'');});
 test('the title race drives itself',()=>{const s=defaultState(),r=createRace(s,buildTrack(PRESETS[3]),'race',null,true);const from=r.cars.map(c=>c.distance);for(let i=0;i<600;i++)stepRace(r,new Set(),.05);assert.ok(r.cars.every((c,i)=>c.distance>from[i]+600));assert.equal(r.finished,false);assert.equal(standings(r).length,10);});
+test('a car exactly on the start line never breaks the lookup',()=>{
+  for(const p of PRESETS){const t=buildTrack(p);for(const d of [-4.547473508864641e-13,-1e-300,-1e-9,0,t.length,-t.length,t.length*(1-Number.EPSILON),t.length*3-4e-13,-t.length*2-4e-13]){const m=mod(d,t.length);assert.ok(m>=0&&m<t.length,`${p.id} ${d}`);assert.ok(Number.isFinite(linePoint(t,d).y));assert.ok(Number.isFinite(atTrack(t,d).x));}}
+  const r=start(0);r.cars[3].distance=-4.547473508864641e-13;stepRace(r,new Set(['w']),.02);assert.ok(Number.isFinite(r.cars[3].speed));
+});

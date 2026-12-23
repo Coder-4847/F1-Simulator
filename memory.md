@@ -69,7 +69,7 @@ Before pushing changes, run `npm test`, then manually run the browser checks and
 
 At this handoff:
 
-- All **85** Node simulation tests pass.
+- All **86** Node simulation tests pass.
 - All **73** browser integration checks pass.
 - The AI completes every preset circuit in clear and heavy-rain conditions.
 - Barrier stress tests try 30-meter movements through both walls around every preset circuit.
@@ -158,3 +158,4 @@ When resuming work, read this file and `README.md`, run both test suites, and pr
 - Still not tested: real GPU or phone frame rate, a physical gamepad, and how the sound actually sounds.
 - The game is published only on GitHub Pages. There is no portal build, SDK or advertising, and there are no plans for one.
 - Interface pixel art: icons are 12 by 12 grids in `src/icons.js`; maps go through `pixelLayer` in `src/render.js`, which cuts soft edges; form controls are restyled at the end of `style.css`.
+- `mod` must stay strictly below its divisor. Rounding once made a car on the start line read past the end of the racing line and stopped the race.

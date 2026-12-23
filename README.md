@@ -84,7 +84,7 @@ The renderer uses Three.js (WebGL 2). The scene is drawn at a low resolution, th
 
 ## Verification
 
-`npm test` runs 85 regression checks in parallel, including a complete two-lap race, AI finishes on every preset in clear/heavy-rain conditions, high-speed collisions around both walls, gravel effects, tire/fuel/pit behavior, retirement, and ghost/recovery handling.
+`npm test` runs 86 regression checks in parallel, including a complete two-lap race, AI finishes on every preset in clear/heavy-rain conditions, high-speed collisions around both walls, gravel effects, tire/fuel/pit behavior, retirement, and ghost/recovery handling.
 
 Open `http://localhost:5173/tests/browser.html` and choose **Run UI checks** for 73 repeatable browser integration checks, including keyboard driving, custom tracks, all ten car setups, model export, season strategies, ghosts, and backup/import. They use the isolated `apex-formula-test` save, preserving your normal paddock. The same page provides visual scene checks by circuit, sector, weather, and ghost visibility. Custom self-intersecting circuits remain unsupported; keep the racing corridor clear of itself.
 

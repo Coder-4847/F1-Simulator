@@ -23,7 +23,8 @@ export const PRESETS = [
   { id: 'neon', name: 'Neon Bay Street Circuit', location: 'THE CITY AFTER DARK', points: [[.14,.72],[.14,.26],[.24,.13],[.46,.14],[.52,.28],[.66,.30],[.72,.15],[.86,.18],[.88,.44],[.72,.50],[.70,.66],[.87,.72],[.80,.87],[.52,.84],[.42,.68],[.32,.86],[.20,.86]], width: 13 }
 ];
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-export const mod = (n, m) => ((n % m) + m) % m;
+// Always below m: a tiny negative n would otherwise round up to m itself.
+export const mod = (n, m) => { const r = ((n % m) + m) % m; return r >= m ? 0 : r; };
 export function formatTime(t) { if (!Number.isFinite(t) || t <= 0) return '—:——.———'; return `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, '0')}`; }
 // A point is [x, z, height in meters, handle x, handle z, kerbs]. Everything after z is optional.
 // Without a handle, the curve runs smoothly toward its neighbors.
