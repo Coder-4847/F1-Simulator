@@ -1,13 +1,13 @@
 # APEX Formula Simulator — Project Handoff
 
-Last updated: 2026-09-16
+Last updated: 2026-12-23
 
 ## Project identity
 
 - Product: **APEX Formula Motorsport**, a self-contained arcade Formula racing simulator.
 - Repository: `https://github.com/Coder-4847/F1-Simulator.git`
 - Production site: `https://coder-4847.github.io/F1-Simulator/`
-- Runtime: browser-native HTML, CSS, JavaScript, Canvas 2D, and WebGL. There are no npm dependencies or build step.
+- Runtime: browser-native HTML, CSS, JavaScript, Canvas 2D, and Three.js bundled in `vendor/three.js`. There is no npm install or build step.
 - Local requirement: Node.js 20 or newer.
 
 ## Start and verify
@@ -23,9 +23,9 @@ Before pushing changes, run `npm test`, then manually run the browser checks and
 
 ## Implemented features
 
-- Procedural Formula car with front/rear wings, halo, slick tires, individual liveries, numbers, wheel finishes, four patterns, and OBJ/MTL export.
+- Procedural Formula car with front/rear wings, slick tires, individual liveries, numbers, wheel finishes, four patterns, and OBJ/MTL export.
 - Five fictional teams and ten drivers, including the player, with individual appearance and performance setups.
-- Track Studio for new circuits: move/add/remove nodes, undo, rename, set width, save, and test immediately. Three preset tracks are included.
+- Track Studio for new circuits: move/add/remove nodes, undo, rename, set width, save, and test immediately. Four preset tracks are included.
 - Grand Prix, unlimited Free Practice, and Time Trial with a saved best-lap ghost.
 - Direct world-space steering. The track does not steer the player automatically, and physics uses small time substeps to avoid jitter.
 - Swept barrier collision probes cover the car body, front/rear wings, and wheels. Barriers stay solid when mechanical damage is disabled.
@@ -46,11 +46,12 @@ Before pushing changes, run `npm test`, then manually run the browser checks and
 - `src/core.js` — teams, tires, weather, default state, track generation/interpolation, scoring, and formatting.
 - `src/world.js` — shared runoff dimensions, surface definitions, world/track projection, swept barrier collision, footprint clearance, and ghost interpolation.
 - `src/race.js` — deterministic race simulation, player/AI movement, pits, fuel, tires, damage, laps, recovery, and standings.
-- `src/render.js` — procedural car mesh, garage renderer, minimaps, and race-renderer entry point.
-- `src/scene.js` — native WebGL renderer and procedural circuit environment.
+- `src/car-physics.js`, `src/ai.js`, `src/puddles.js` — shared car model, AI drivers, standing water.
+- `src/car-model.js`, `src/render.js` — car geometry and liveries; garage view, maps and renderer entry point.
+- `src/scene.js` — Three.js race renderer, with `circuit-scene.js`, `environment.js`, `effects.js`, `cameras.js`, `quality.js` and `textures.js`.
 - `src/app.js` — navigation, screens, input, state persistence, track editor, garage, race loop, seasons, import/export, and HUD.
-- `tests/simulation.test.mjs` — 47 engine/regression tests.
-- `tests/browser.html` and `tests/browser.js` — 58 isolated end-to-end browser checks and visual scene controls.
+- `tests/simulation.test.mjs` plus `races.test.mjs` and `driving.test.mjs` — 62 engine tests, run in parallel by `node --test`.
+- `tests/browser.html` and `tests/browser.js` — 63 isolated end-to-end browser checks and visual scene controls.
 - `scripts/export-model.mjs` — regenerates the default OBJ/MTL assets.
 - `server.mjs` — dependency-free local static server.
 - `.github/workflows/ci.yml` — runs the simulation tests on pushes and pull requests.
@@ -68,9 +69,9 @@ Before pushing changes, run `npm test`, then manually run the browser checks and
 
 At this handoff:
 
-- All **47** Node simulation tests pass.
-- All **58** browser integration checks pass.
-- The AI completes all three preset circuits in clear and heavy-rain conditions.
+- All **86** Node simulation tests pass.
+- All **73** browser integration checks pass.
+- The AI completes every preset circuit in clear and heavy-rain conditions.
 - Barrier stress tests try 30-meter movements through both walls around every preset circuit.
 - Browser checks cover keyboard driving/braking, Track Studio persistence, all ten car setups, OBJ/MTL export, seasons, multi-stop strategy, weather, fuel, backup/import, ghosts, WebGL rendering, and reload persistence.
 
@@ -78,8 +79,8 @@ At this handoff:
 
 - This is an arcade prototype, not a licensed or full soft-body physics simulation.
 - Custom tracks should not cross over themselves; self-intersecting racing corridors are unsupported.
-- WebGL support/hardware acceleration is required for the race view. Garage and maps use Canvas 2D.
-- There is no sound, online multiplayer, licensed F1 branding, detached debris, or soft-body deformation.
+- WebGL support/hardware acceleration is required for the race view. The garage uses WebGL too; maps use Canvas 2D.
+- There is no online multiplayer, licensed branding, detached debris, or soft-body deformation.
 - Forecasts are fixed for each race and best laps are not split by setup/weather class.
 
 ## Deployment
@@ -126,3 +127,35 @@ When resuming work, read this file and `README.md`, run both test suites, and pr
 - Car contacts use oriented body shapes and relative impact speed. Contact forces follow the collision direction with gradual overlap correction; AI overtaking holds a lane briefly and slows behind nearby traffic.
 - AI requests extra service for worn tires, significant component damage or low fuel. Tire choice follows weather and remaining race distance; repairs and refueling support longer races. Same-lap repeat stops remain blocked.
 - Validation includes scenery clearance across all presets and widths, builder editing and persistence, contact behavior, and a ten-lap AI race with an unplanned tire stop.
+
+## Phase 1 rebuild (2026-12-23)
+
+- Plan: Phase 1 is driving, AI, rain, graphics and cameras (this entry). Phase 2 is crowd and engine audio, new UI and tutorial, a better track builder, short cutscenes if they look good, extras, and CrazyGames (SDK, one-click start, bundled fonts, under 20 MB, no F1 branding).
+- Axes: the simulation is left-handed (X right when facing +Z). The renderer negates X in `circuit-scene.js` and `scene.js`. Maps draw Z upward so they match.
+- Humans and AI both go through `stepCar`. `steeringRate` and `cornerLimit` must stay inverses, because the racing guide and AI braking depend on it.
+- Tire grip per condition is explicit in `TIRES` (`grip`, `damp`, `wet`). Tests require dry > light rain > heavy rain for every compound, by grip and by lap time.
+- `physics` in the save (now 3) marks the model lap records belong to. Increase `PHYSICS_VERSION` whenever lap times stop being comparable.
+- Circuit surfaces are laid side by side at one height, never stacked, which is what removed the green-gravel flicker.
+- Frame rate has only been measured on a software renderer. Real GPU and phone performance still needs checking.
+
+## Phase 2 rebuild (2026-12-23)
+
+- `src/app.js` holds screens and the race loop. The click router maps `data-action` to `ACTIONS`. `startRace(options)` keeps its options in `replay` so "Race again" and "Restart" repeat the same event (daily, championship or first race).
+- Default race settings changed: rival skill 50, no planned stop.
+- `race.intro` counts down before the lights; `race.podium` switches the renderer to the podium. Neither exists in split screen.
+- `keys.analog[id]` carries touch and gamepad values into `stepRace`. The keyboard brake always wins.
+- Share codes, imported files and saved circuits go through `cleanTrack` / `validPoint`, because they can come from strangers. Keep it that way for any new track field.
+- CrazyGames facts came from search results, since docs.crazygames.com was not reachable: SDK address, async `init()`, 50 MB initial download, 1,500 files, ads off in Basic Launch. The real SDK has never been loaded; only a stand-in was tested.
+- Not tested: real GPU or phone frame rate, a physical gamepad, and how the synthesized sound actually sounds.
+
+## Retro rebuild (2026-12-23)
+
+- Direction chosen by the owner: retro pixelated 3D, inspired by 1990s racers and modern racing-game features. No halo camera.
+- Rendering: `src/pixels.js` draws the scene to a small target (180/260/380 lines), then outlines, dithers and posterizes. Canvases need `image-rendering:pixelated`.
+- Pit lane: all geometry comes from `PIT` in `src/pit-lane.js` (meters from the start line). Boxes are 10 m apart so a car can pass an occupied box; closer spacing makes cars queue one by one. `c.pit.phase` is entry, box or exit. `tapPit` keeps a quick press until the next step.
+- `src/rewind.js` stores snapshots; any new car or race state that changes while driving must survive a rewind. Rewinding sets `invalidLap`.
+- `createRace(..., demo=true)` is a race of computer drivers, used on the title screen.
+- New presets reach old saves in `migrate()` only when `PHYSICS_VERSION` increases.
+- `store/` holds the CrazyGames upload. Rebuild the zip with `npm run build:crazygames` and copy it there after any game change.
+- Plan: the CrazyGames draft is prepared now. The owner submits it for review themself on January 10, 2027.
+- Still not tested: real GPU or phone frame rate, a physical gamepad, the real CrazyGames SDK, and how the sound actually sounds.

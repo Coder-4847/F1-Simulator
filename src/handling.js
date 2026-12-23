@@ -1,19 +1,30 @@
 import {clamp,tireGrip} from './core.js';
 
+// Lateral capacity is mechanical grip plus downforce that grows with speed squared.
+const MECHANICAL=15,LOCK=.105;
 export function handlingGrip(car,weather){
-  return tireGrip(car.tire,weather,car.wear)*(1+(car.setup.downforce-50)*.004)*(1-car.wing*.005)*(1-(car.rearWing||0)*.002);
+  return tireGrip(car.tire,weather,car.wear)*(1-car.wing*.003)*(1-(car.rearWing||0)*.0015);
 }
-export function steeringAuthority(car,weather){
-  return 1.12*handlingGrip(car,weather)*(1-car.suspension*.006)*(.8+car.setup.suspension*.004);
+export function aeroLoad(car){
+  return .0052*(.5+car.setup.downforce*.009)*(1-car.wing*.005)*(1-(car.rearWing||0)*.003);
 }
+export function lateralLimit(car,weather,speed,surfaceGrip=1){
+  return handlingGrip(car,weather)*surfaceGrip*(1-car.suspension*.004)*(MECHANICAL+aeroLoad(car)*speed*speed);
+}
+export function brakingLimit(car,weather,speed,surfaceGrip=1){
+  return handlingGrip(car,weather)*surfaceGrip*(10+car.setup.brakes*.11+aeroLoad(car)*.75*speed*speed);
+}
+function lockCurvature(car){return LOCK*(.9+car.setup.suspension*.002)*(1-car.suspension*.006);}
+// Fastest available yaw: steering lock at walking pace, tire grip everywhere else.
 export function steeringRate(car,weather,surfaceGrip=1){
-  const speed=Math.abs(car.speed);
-  return steeringAuthority(car,weather)*surfaceGrip/(1+speed*.012)*clamp(speed/7,0,1);
+  const speed=Math.abs(car.speed);if(speed<.05)return 0;
+  return Math.min(speed*lockCurvature(car),lateralLimit(car,weather,speed,surfaceGrip)/speed);
 }
 export function cornerLimit(car,weather,curvature){
-  // Same yaw-rate limit as the steering physics: curvature * speed = yaw rate.
-  const k=Math.max(.00001,Math.abs(curvature));
-  return Math.min(car.setup.topSpeed/3.6,(-1+Math.sqrt(1+.048*steeringAuthority(car,weather)/k))/.024);
+  // Inverse of steeringRate: the speed at which grip exactly holds this curvature.
+  const k=Math.max(.00001,Math.abs(curvature)),grip=handlingGrip(car,weather)*(1-car.suspension*.004),top=car.setup.topSpeed/3.6;
+  const spare=k-grip*aeroLoad(car);
+  return spare<=0?top:Math.min(top,Math.sqrt(grip*MECHANICAL/spare));
 }
 export function damageColor(value){return value<1?'#54dc83':value<25?'#efe65a':value<50?'#c9a52c':value<75?'#f38a32':'#f04b49';}
 export function damageDiagram(car){
