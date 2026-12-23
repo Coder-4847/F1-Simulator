@@ -15,19 +15,16 @@ import {carMesh,carFiles} from './car-model.js';
 import {createRace,stepRace,message,standings,recover,requestPit} from './race.js';
 import {icon,esc,opts,field,select,range,checkbox,capital,toast} from './ui.js';
 import {keys,touch,isTouch,clearInput,pollGamepads,bindTouch} from './input.js';
-import {configureAudio,blockAudio,unlockAudio,raceAudio,stopRace,playMusic,sound,engineNote} from './audio.js';
-import {platform,onPlatformChange,initPlatform,loadingDone,gameplay,happyTime,showAd,readSave,writeSave} from './platform.js';
+import {configureAudio,unlockAudio,raceAudio,stopRace,playMusic,sound,engineNote} from './audio.js';
 import {PATTERNS,FINISHES,UNLOCKS,levelOf,raceReward,grant,dayKey,dailyChallenge,completeDaily} from './progress.js';
 import {createCoach,coachText} from './coach.js';
 
 const root=document.querySelector('#app');
 const storageKey=new URLSearchParams(location.search).has('test')?'apex-formula-test':'apex-formula-v1';
-onPlatformChange(p=>{blockAudio(p.muted||p.adPlaying);if(p.adPlaying&&race&&!race.paused&&!race.finished)pause();});
-await initPlatform();
 // Liveries and signs are painted with these fonts, so wait briefly for them.
 await Promise.race([Promise.all(['20px "Jersey 10"','500 20px "Pixelify Sans"','700 40px "Pixelify Sans"'].map(f=>document.fonts.load(f))).catch(()=>{}),new Promise(done=>setTimeout(done,2500))]);
 
-let state=defaultState();try{const saved=JSON.parse(readSave(storageKey));if(saved?.version===1&&saved.tracks?.length)state={...state,...saved,physics:saved.physics};}catch{}
+let state=defaultState();try{const saved=JSON.parse(localStorage.getItem(storageKey));if(saved?.version===1&&saved.tracks?.length)state={...state,...saved,physics:saved.physics};}catch{}
 // Times set under older physics are not comparable, so they are cleared once. Preset layouts follow the game.
 function migrate(){
   const base=defaultState(),older=state.physics!==PHYSICS_VERSION;if(older){state.records={};state.physics=PHYSICS_VERSION;}
@@ -44,13 +41,13 @@ migrate();
 let page='dashboard',mode='race',race=null,frame=0,lastFrame=0,garageRotation=-.68,garageId=0,seasonRound=null,coach=null,replay=null,radio=null,demo=null,bestSectors=[];
 const trackOptions=()=>state.tracks.map(t=>({value:t.id,label:t.name}));
 const selectedTrack=()=>state.tracks.find(t=>t.id===state.selectedTrack)||state.tracks[0];
-function save(){if(!writeSave(storageKey,JSON.stringify(state)))toast('Storage is full. Export your data to keep a backup.');}
+function save(){try{localStorage.setItem(storageKey,JSON.stringify(state));}catch{toast('Storage is full. Export your data to keep a backup.');}}
 function heading(title,subtitle,actions=''){return `<div class="page-heading"><div><h1>${title}</h1><p>${subtitle}</p></div><div class="heading-actions">${actions}</div></div>`;}
 const NAV=[['dashboard','home','Play'],['garage','car','Garage'],['tracks','track','Track builder'],['season','cup','Championship'],['records','clock','Records'],['settings','gear','Settings']];
 const soundButton=()=>`<button class="icon-button" data-action="mute" aria-label="${state.audio.muted?'Turn sound on':'Turn sound off'}" title="Sound (M)">${icon(state.audio.muted?'mute':'sound')}</button>`;
 function levelChip(){const l=levelOf(state.profile.xp);return `<div class="level-chip" title="${l.into} of ${l.need} XP to the next level"><b>${l.level}</b><span><small>LEVEL</small><i><u style="width:${l.into/l.need*100}%"></u></i></span></div>`;}
 function layout(content,kind=''){root.innerHTML=`<div class="shell ${kind}"><header class="topbar"><button class="brand" data-nav="dashboard" aria-label="APEX Formula home"><span class="brand-mark"><i></i><i></i><i></i></span>APEX</button><nav class="nav" aria-label="Main navigation">${NAV.map(([id,ic,name])=>`<button data-nav="${id}" class="${page===id?'active':''}" ${page===id?'aria-current="page"':''}>${icon(ic)}<span>${name}</span></button>`).join('')}</nav>${levelChip()}${soundButton()}</header><main class="content">${content}</main></div>`;}
-function go(next){cancelAnimationFrame(frame);race=demo=null;clearInput();stopRace();gameplay(false);page=next;playMusic('menu');render();window.scrollTo(0,0);}
+function go(next){cancelAnimationFrame(frame);race=demo=null;clearInput();stopRace();page=next;playMusic('menu');render();window.scrollTo(0,0);}
 function render(){({dashboard,tracks:tracksPage,garage:garagePage,setup:setupPage,season:seasonPage,records:recordsPage,settings:settingsPage})[page]();}
 
 function dashboard(){
@@ -91,7 +88,7 @@ function garagePage(){
 function setupPage(){
   const t=selectedTrack(),track=buildTrack(t),isRace=mode==='race',split=isRace&&['side','stacked'].includes(state.race.splitScreen);
   layout(heading(isRace?'Grand Prix':mode==='test'?'Practice':'Time trial',isRace?'Pick a circuit and a forecast, then go.':mode==='test'?'Learn the circuit with nobody in the way.':state.records[t.id]?`Ghost loaded. Beat ${formatTime(state.records[t.id].time)}.`:'Set a lap, then race its ghost.')+`<div class="setup"><section class="panel setup-track">${select('Circuit','race-track',trackOptions(),t.id)}<canvas class="big-track" id="setup-map" aria-label="Map of ${esc(t.name)}"></canvas><div class="stats-strip"><div><strong>${(track.length/1000).toFixed(2)}</strong><small>km</small></div><div><strong>${Math.round(Math.max(...track.samples.map(p=>p.y))-Math.min(...track.samples.map(p=>p.y)))}</strong><small>m climb</small></div><div><strong>${state.records[t.id]?formatTime(state.records[t.id].time):'None'}</strong><small>your best</small></div></div></section>
-  <section class="panel"><div class="field"><label>Forecast</label><div class="weather-options">${WEATHER.map((v,i)=>`<button data-weather="${v}" class="${v===state.race.weather?'selected':''}">${icon(i===0?'sun':i===1?'cloud':'rain')}${v}</button>`).join('')}</div></div>
+  <section class="panel"><div class="field"><label>Forecast</label><div class="weather-options">${WEATHER.map((v,i)=>`<button data-weather="${v}" class="${v===state.race.weather?'selected':''}">${icon(['sun','cloud','rain','storm'][i])}${v}</button>`).join('')}</div></div>
   <div class="field"><label>Starting tires</label><div class="tire-options" id="race-tire">${Object.entries(TIRES).map(([k,v])=>`<button data-tire="${k}" class="${k===state.race.tire?'selected':''}"><i style="border-color:${v.color}"></i>${capital(k)}</button>`).join('')}</div></div>${tireAdvice()}
   <div class="inline-fields">${isRace?field('Laps','race-laps',state.race.laps,'number','min="1" max="50"'):''}${isRace?select('Players','race-screen',[{value:'solo',label:'One player'},{value:'side',label:'Two, side by side'},{value:'stacked',label:'Two, top and bottom'}],state.race.splitScreen||'solo'):''}</div>${split?'<p class="hint">Player 1 uses W A S D. Player 2 uses the arrow keys. A gamepad works for either.</p>':''}
   ${isRace?range('Rival skill','difficulty',state.race.difficulty,0,100,'%','race'):''}
@@ -107,7 +104,7 @@ const viewFields=()=>`<div class="inline-fields">${select('Camera','view-camera'
 function bindView(){for(const key of ['camera','quality','pixels'])document.querySelector('#view-'+key).onchange=e=>{state.view[key]=e.target.value;save();};}
 const optionFields=()=>`${viewFields()}<div class="field"><label for="audio-volume">Volume<output>${Math.round(state.audio.volume*100)}%</output></label><input id="audio-volume" type="range" min="0" max="100" value="${Math.round(state.audio.volume*100)}"></div><div class="field"><label for="audio-music">Music<output>${Math.round(state.audio.music*100)}%</output></label><input id="audio-music" type="range" min="0" max="100" value="${Math.round(state.audio.music*100)}"></div>${checkbox('Racing line arrows','view-line',state.view.line!==false)}${checkbox('Accelerate automatically','view-autoGas',state.view.autoGas)}${checkbox('Grid flyover before a race','view-intro',state.view.intro)}`;
 function bindOptions(){bindView();for(const key of ['volume','music'])document.querySelector('#audio-'+key).oninput=e=>{state.audio[key]=e.target.value/100;state.audio.muted=false;e.target.closest('.field').querySelector('output').textContent=e.target.value+'%';configureAudio(state.audio);save();};for(const key of ['line','autoGas','intro'])document.querySelector('#view-'+key).onchange=e=>{state.view[key]=e.target.checked;if(race)race.autoGas=state.view.autoGas;save();};}
-const CONTROLS=[['Accelerate','W or ↑','Right trigger'],['Brake, then reverse','S or ↓','Left trigger'],['Steer','A D or ← →','Left stick'],['Camera','C','Y'],['Boost (hold)','Shift or E','Right bumper'],['Rewind','F','D-pad up'],['Look back (hold)','Q','Left bumper'],['Request a pit stop','B','B'],['Back to the track (+5 s)','R','View'],['Pause','Esc','Menu'],['Sound','M','']];
+const CONTROLS=[['Accelerate','W or Up','Right trigger'],['Brake, then reverse','S or Down','Left trigger'],['Steer','A D or Left Right','Left stick'],['Camera','C','Y'],['Boost (hold)','Shift or E','Right bumper'],['Rewind','F','D-pad up'],['Look back (hold)','Q','Left bumper'],['Request a pit stop','B','B'],['Back to the track (+5 s)','R','View'],['Pause','Esc','Menu'],['Sound','M','']];
 const controlTable=()=>`<table class="table controls"><thead><tr><th>Control</th><th>Keyboard</th><th>Gamepad</th></tr></thead><tbody>${CONTROLS.map(c=>`<tr>${c.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 function settingsPage(){layout(heading('Settings','')+`<div class="grid2"><section class="panel"><h2>Game</h2>${optionFields()}<button data-action="replay-coach">Show the driving lesson again</button></section><section class="panel"><h2>Controls</h2>${controlTable()}</section></div>`,'wide');bindOptions();}
 
@@ -157,7 +154,7 @@ function loop(now){
   else for(let left=dt;left>1e-6;left-=.05)stepRace(race,keys,Math.min(left,.05),onLap);
   if(race.splitScreen)drawSplit(race,dt);else drawRace(document.querySelector('#race-canvas'),race,dt);
   pitGame();radioStep(dt);
-  raceAudio(race,dt,onboard(state.view.camera)&&!race.splitScreen);gameplay(!race.paused&&!race.finished&&!(race.intro>0));
+  raceAudio(race,dt,onboard(state.view.camera)&&!race.splitScreen);
   playMusic(race.paused||race.finished?'menu':'race');hudTick+=dt;if(hudTick>.08){updateHUD(hudTick);hudTick=0;}
   if(race.finished&&!race.resultsShown){race.resultsShown=true;showResults();}frame=requestAnimationFrame(loop);
 }
@@ -196,7 +193,7 @@ function updateHUD(dt=0){
   drawMap(at('#minimap'),race.track,{cars:race.cars});
 }
 function pause(){
-  if(!race||race.finished)return;if(race.paused&&platform.adPlaying)return;race.paused=!race.paused;clearInput();updateHUD();const el=document.querySelector('#race-overlay');if(!race.paused){el.innerHTML='';return;}
+  if(!race||race.finished)return;race.paused=!race.paused;clearInput();updateHUD();const el=document.querySelector('#race-overlay');if(!race.paused){el.innerHTML='';return;}
   if(race.splitScreen){splitPause(race,(key,value)=>{state.race[key]=value;save();});return;}
   el.innerHTML=`<div class="overlay"><div class="modal" role="dialog" aria-label="Paused"><h2>Paused</h2><div class="modal-actions"><button class="primary" data-action="pause">Resume</button><button data-action="restart">Restart</button><button data-action="end-session">End session</button></div>
   <details class="more" open><summary>Next pit stop</summary><div class="inline-fields">${select('Tires','live-pit-tire',Object.keys(TIRES).map(k=>({value:k,label:capital(k)})),race.pitTire)}${field('Fuel (kg)','live-pit-fuel',race.pitFuel,'number','min="5" max="100"')}</div><p class="hint">You drive in at the end of the lap. A stop also repairs damage. Hit the gas in the green zone for a faster stop.</p><button data-action="request-pit">Request pit stop</button></details>
@@ -204,25 +201,24 @@ function pause(){
   bindOptions();const difficulty=document.querySelector('#live-difficulty');if(difficulty)difficulty.onchange=e=>{race.config.difficulty=clamp(Number(e.target.value)||0,0,100);if(!race.daily)state.race.difficulty=race.config.difficulty;save();};document.querySelector('#live-pit-tire').onchange=e=>race.pitTire=e.target.value;document.querySelector('#live-pit-fuel').onchange=e=>race.pitFuel=clamp(Number(e.target.value)||5,5,100);
 }
 function showResults(){
-  gameplay(false);if(race.splitScreen){document.querySelector('#race-overlay').innerHTML=splitResults(race);return;}
+  if(race.splitScreen){document.querySelector('#race-overlay').innerHTML=splitResults(race);return;}
   const order=standings(race),place=order.findIndex(c=>c.id===0)+1,complete=mode==='race'&&!race.aborted&&!race.dnf,laps=Math.max(0,race.lap-1),profile=state.profile;
   if(seasonRound!==null&&!race.aborted&&(race.cars[0].finished||race.dnf)&&!race.seasonRecorded){state.season.results.push(order.map(c=>c.retired||(race.dnf&&c.id===0)?-1:c.id));race.seasonRecorded=true;}
   let xp=0,unlocked=[],daily=false;
   if(complete||race.dnf||laps>0&&mode!=='race'){
-    daily=Boolean(complete&&race.daily&&place<=race.daily.place&&completeDaily(profile,race.daily.day));xp=race.xp=raceReward({mode,place,laps:race.config.laps*(mode==='race')||laps,difficulty:race.config.difficulty,record:race.newRecord,dnf:race.dnf,challenge:daily});
+    daily=Boolean(complete&&race.daily&&place<=race.daily.place&&completeDaily(profile,race.daily.day));xp=raceReward({mode,place,laps:race.config.laps*(mode==='race')||laps,difficulty:race.config.difficulty,record:race.newRecord,dnf:race.dnf,challenge:daily});
     unlocked=grant(profile,xp);if(mode==='race'){profile.races++;if(complete&&place===1)profile.wins++;if(complete&&place<=3)profile.podiums++;}
   }
-  save();if(complete){race.podium=order.slice(0,3).map(c=>c.id);race.podiumAt=26;if(place===1||daily)happyTime();}if(unlocked.length)setTimeout(()=>sound('unlock'),700);
+  save();if(complete){race.podium=order.slice(0,3).map(c=>c.id);race.podiumAt=26;}if(unlocked.length)setTimeout(()=>sound('unlock'),700);
   const l=levelOf(profile.xp),title=race.aborted?'Session ended':race.dnf?'Out of the race':mode==='race'?['Winner!','Second place','Third place'][place-1]||`You finished ${place}th`:'Session complete';
   document.querySelector('#race-overlay').innerHTML=`<div class="overlay results ${complete?'podium':''}"><div class="modal" role="dialog" aria-label="Results"><h2>${title}</h2>${race.daily?`<p class="${daily?'good':''}">${daily?`Daily challenge complete. ${profile.daily.streak}-day streak.`:race.aborted?'Daily challenge not finished.':complete&&place<=race.daily.place?'You already completed this challenge today.':`Goal: ${race.daily.goal.toLowerCase()}. Try again any time today.`}</p>`:''}${race.newRecord?'<p class="good">New lap record on this circuit.</p>':''}
   <div class="stats-strip"><div><strong>${formatTime(race.best)}</strong><small>best lap</small></div><div><strong>${laps}</strong><small>${laps===1?'lap':'laps'}</small></div><div><strong>+${xp}</strong><small>XP</small></div></div>
   <div class="xp"><b>Level ${l.level}</b><i><u style="width:${l.into/l.need*100}%"></u></i><span>${l.into}/${l.need}</span></div>${unlocked.map(u=>`<p class="unlock">${icon('star')} Unlocked: ${u.name}</p>`).join('')}
-  <div class="modal-actions"><button class="primary" data-action="race-again">${seasonRound!==null?'Race again (no points)':'Race again'}</button>${platform.sdk&&xp>8?'<button data-action="double-xp">Watch an ad for double XP</button>':''}<button data-nav="${seasonRound!==null?'season':'dashboard'}">${seasonRound!==null?'Championship':'Home'}</button></div>
+  <div class="modal-actions"><button class="primary" data-action="race-again">${seasonRound!==null?'Race again (no points)':'Race again'}</button><button data-nav="${seasonRound!==null?'season':'dashboard'}">${seasonRound!==null?'Championship':'Home'}</button></div>
   ${mode==='race'?`<ol class="finish-list">${order.map(c=>`<li class="${c.id===0?'player':''}"><i style="background:${c.color}"></i><span>${c.name}</span><small>${c.retired||(race.dnf&&c.id===0)?'Out':c.finished&&c.finishTime?formatTime(c.finishTime):'On track'}</small></li>`).join('')}</ol>`:''}</div></div>`;
   updateHUD();
 }
 // Ads only ever run between races, never during one.
-async function afterRace(next){if(race?.resultsShown&&!race.aborted&&state.profile.races>1)await showAd('midgame');next();}
 
 function toggleMute(){state.audio.muted=!state.audio.muted;configureAudio(state.audio);save();document.querySelectorAll('[data-action="mute"]').forEach(b=>b.outerHTML=soundButton());}
 const ACTIONS={
@@ -232,8 +228,7 @@ const ACTIONS={
   restart(){race.finished=true;startRace(replay);},
   'request-pit'(){if(race.splitScreen)return;requestPit(race,0);if(race.paused)pause();},
   'end-session'(){race.aborted=true;race.finished=true;race.resultsShown=true;showResults();},
-  'race-again':()=>afterRace(()=>{seasonRound=null;startRace(replay);}),
-  async 'double-xp'(){const button=document.querySelector('[data-action="double-xp"]'),xp=race.xp;button.disabled=true;if(await showAd('rewarded')){const won=grant(state.profile,xp);save();sound('unlock');button.textContent=`+${xp} XP added`;for(const u of won)toast('Unlocked: '+u.name);}else{button.disabled=false;toast('No ad is available right now.');}},
+  'race-again'(){seasonRound=null;startRace(replay);},
   'replay-coach'(){state.profile.coached=false;save();toast('The lesson starts with your next race.');},
   'new-track'(){newTrack();tracksPage();},'undo-track'(){if(undo())tracksPage();},'save-track'(){if(saveTrack())tracksPage();},'test-track'(){if(saveTrack()){mode='test';seasonRound=null;go('setup');}},
   'reset-setup'(){for(const [key,value] of Object.entries({topSpeed:335,downforce:65,brakes:70,suspension:55}))updateCar(key,value);garagePage();},'export-car':()=>exportCar(),
@@ -247,7 +242,7 @@ const ACTIONS={
 const freshRound=()=>({track:state.selectedTrack,weather:'Clear',laps:3,pits:[{lap:2,tire:'hard'}]});
 root.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;unlockAudio();sound('click');
-  if(d.nav){const leave=()=>{seasonRound=null;go(d.nav);};race?.resultsShown?afterRace(leave):leave();return;}if(d.mode){mode=d.mode;seasonRound=null;go('setup');return;}
+  if(d.nav){seasonRound=null;go(d.nav);return;}if(d.mode){mode=d.mode;seasonRound=null;go('setup');return;}
   if(d.editorMode){studio.mode=d.editorMode;tracksPage();return;}if(d.editTrack){editTrack(state.tracks.find(t=>t.id===d.editTrack));tracksPage();return;}
   if(d.deleteTrack){const t=state.tracks.find(t=>t.id===d.deleteTrack);if(state.season.rounds.some(r=>r.track===t.id)){toast('This circuit is on your championship calendar. Remove that round first.');return;}if(confirm(`Delete ${t.name}? This cannot be undone.`)){state.tracks=state.tracks.filter(v=>v!==t);delete state.records[t.id];if(state.selectedTrack===t.id)state.selectedTrack=state.tracks[0].id;if(studio.editor?.id===t.id)editTrack(selectedTrack());save();tracksPage();}return;}
   if(d.weather){const slick=['soft','medium','hard'].includes(state.race.tire);state.race.weather=d.weather;const best=bestTire(d.weather);if(best)state.race.tire=best;else if(!slick)state.race.tire='medium';save();setupPage();return;}if(d.tire){state.race.tire=d.tire;save();setupPage();return;}
@@ -273,4 +268,4 @@ const leave=()=>{clearInput();if(race&&!race.paused&&!race.finished)pause();};
 window.addEventListener('blur',leave);document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});
 window.addEventListener('contextmenu',e=>{if(page==='racing')e.preventDefault();});
 window.addEventListener('resize',()=>{if(page==='tracks')drawStudio();if(page==='garage')drawGarage(document.querySelector('#garage-preview'),currentCar(),garageRotation);if(page==='setup')drawMap(document.querySelector('#setup-map'),buildTrack(selectedTrack()));});
-playMusic('menu');render();document.querySelector('#loading')?.remove();loadingDone();
+playMusic('menu');render();document.querySelector('#loading')?.remove();

@@ -1,7 +1,8 @@
 // Teaches the controls during the first race, one short prompt at a time.
+import {icon} from './icons.js';
 const STEPS=[
-  {keys:'Hold <kbd>W</kbd> or <kbd>↑</kbd> to accelerate',touch:'Hold <b>GAS</b> to accelerate',done:(r,c)=>c.speed>22},
-  {keys:'Steer with <kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd>. Follow the arrows.',touch:'Drag the left pad to steer. Follow the arrows.',done:(r,c,m)=>c.distance-m.from>150&&m.steered},
+  {keys:`Hold <kbd>W</kbd> or <kbd>${icon('up')}</kbd> to accelerate`,touch:'Hold <b>GAS</b> to accelerate',done:(r,c)=>c.speed>22},
+  {keys:`Steer with <kbd>A</kbd> <kbd>D</kbd> or <kbd>${icon('left')}</kbd> <kbd>${icon('right')}</kbd>. Follow the arrows.`,touch:'Drag the left pad to steer. Follow the arrows.',done:(r,c,m)=>c.distance-m.from>150&&m.steered},
   {keys:'Red arrows: brake with <kbd>S</kbd>. Green: full speed.',touch:'Red arrows: hold <b>BRAKE</b>. Green: full speed.',done:(r,c,m)=>m.braked&&c.distance-m.from>60},
   {keys:'Hold <kbd>Shift</kbd> on a straight to use your boost',touch:'Hold <b>BOOST</b> on a straight for extra power',done:(r,c,m)=>m.boosted||c.distance-m.from>600},
   {keys:'Made a mistake? Press <kbd>F</kbd> to rewind time',touch:'Made a mistake? Tap <b>REWIND</b> to turn back time',done:(r,c,m)=>r.rewinds<3||c.distance-m.from>380}
