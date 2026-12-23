@@ -30,12 +30,12 @@ document.querySelector('#run').onclick=async()=>{
     const before=doc().querySelector('#editor-stats').textContent;
     click('[data-editor-mode="add"]');
     const canvas=doc().querySelector('#editor'),rect=canvas.getBoundingClientRect();
-    canvas.dispatchEvent(new frame.contentWindow.PointerEvent('pointerdown',{clientX:rect.left+rect.width*.32,clientY:rect.top+rect.height*.19,bubbles:true}));
+    canvas.dispatchEvent(new frame.contentWindow.PointerEvent('pointerdown',{clientX:rect.left+rect.width*.32,clientY:rect.top+rect.height*.81,bubbles:true}));
     assert(doc().querySelector('#editor-stats').textContent!==before,'Track builder inserts a node');
     click('[data-action="undo-track"]');assert(doc().querySelector('#editor-stats').textContent===before,'Track builder undo restores geometry');
     click('[data-editor-mode="move"]');
     // Switching tools rebuilds the canvas: use fresh references for each gesture.
-    const gesture=(from,to,cancel=false)=>{const c=doc().querySelector('#editor'),r=c.getBoundingClientRect();const old=c.setPointerCapture;c.setPointerCapture=()=>{};for(const [type,p]of [['pointerdown',from],['pointermove',to],[cancel?'pointercancel':'pointerup',to]])c.dispatchEvent(new frame.contentWindow.PointerEvent(type,{pointerId:1,button:0,clientX:r.left+r.width*p[0],clientY:r.top+r.height*p[1],bubbles:true}));c.setPointerCapture=old;};
+    const gesture=(from,to,cancel=false)=>{[from,to]=[from,to].map(([x,y])=>[x,1-y]);const c=doc().querySelector('#editor'),r=c.getBoundingClientRect();const old=c.setPointerCapture;c.setPointerCapture=()=>{};for(const [type,p]of [['pointerdown',from],['pointermove',to],[cancel?'pointercancel':'pointerup',to]])c.dispatchEvent(new frame.contentWindow.PointerEvent(type,{pointerId:1,button:0,clientX:r.left+r.width*p[0],clientY:r.top+r.height*p[1],bubbles:true}));c.setPointerCapture=old;};
     gesture([.15,.7],[.2,.72]);click('[data-action="save-track"]');
     assert(Math.abs(saved().tracks.at(-1).points[0][0]-.2)<.001,'Dragging a track node persists its new position');
     click('[data-action="undo-track"]');click('[data-action="save-track"]');assert(Math.abs(saved().tracks.at(-1).points[0][0]-.15)<.001,'Undo restores dragged geometry');
@@ -59,6 +59,7 @@ document.querySelector('#run').onclick=async()=>{
     assert(doc().querySelector('#race-canvas').dataset.racingLine==='dynamic','Dynamic racing line renders');
     assert(doc().querySelectorAll('#damage-diagram [data-component]').length===5,'Car damage diagram shows five distinct components');
     assert([...doc().querySelectorAll('#damage-diagram [data-component]')].every(el=>el.getAttribute('fill')==='#54dc83'),'Undamaged car components are green');
+    for(const mode of ['far','halo','nose','tv','chase']){press('keydown','c');press('keyup','c');await sleep(120);assert(saved().view.camera===mode&&doc().querySelector('#race-canvas').dataset.drawError==='0','C switches to the '+mode+' camera');}
     press('keydown','s');await sleep(1800);press('keyup','s');assert(doc().querySelector('#hud-gear').textContent==='R','Holding S brakes then selects reverse');
     press('keydown','w');await sleep(1400);press('keyup','w');assert(doc().querySelector('#hud-gear').textContent!=='R'&&Number(doc().querySelector('#hud-speed').textContent)>0,'W stops reversing and drives forward');
     click('[data-action="pause"]');assert(doc().querySelector('#live-pit-tire'),'Pause exposes live tire and fuel strategy');

@@ -3,7 +3,7 @@ import {playerState,standings} from './race.js';
 import {drawRace,drawMap} from './render.js';
 import {damageDiagram} from './handling.js';
 
-export const splitControls=['W A S D · Space brake · B pit · R reset','↑ ← ↓ → · Enter brake · P pit · Backspace reset'];
+export const splitControls=['W A S D · Space brake · B pit · R reset · C camera','↑ ← ↓ → · Enter brake · P pit · Backspace reset · L camera'];
 export function splitMarkup(r){
   return `<div class="split-screen ${r.splitScreen}" id="split-screen">${[0,1].map(id=>`<section class="split-pane" aria-label="Player ${id+1} race view"><canvas id="split-canvas-${id}" aria-label="Player ${id+1} chase camera"></canvas><header class="split-top"><div><b>PLAYER ${id+1}</b><span id="split-position-${id}"></span></div><div id="split-timing-${id}"></div></header><div class="split-message" id="split-message-${id}"></div><div class="split-bottom"><div><strong class="split-speed" id="split-speed-${id}">0</strong><small> KM/H </small><b id="split-gear-${id}">N</b><div id="split-status-${id}"></div><div id="split-pit-${id}"></div></div><div class="damage-diagram" id="split-damage-${id}"></div><canvas class="split-map" id="split-map-${id}" aria-label="Player ${id+1} minimap"></canvas></div><footer>${splitControls[id]}</footer></section>`).join('')}<button class="split-pause" data-action="pause" aria-label="Pause both players">Pause · Esc</button><div id="race-overlay"></div></div>`;
 }

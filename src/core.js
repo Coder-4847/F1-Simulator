@@ -5,7 +5,15 @@ export const TEAMS = [
   { name: 'Orion GP', short: 'ORI', color: '#b19aff', secondary: '#352349', drivers: ['Alex Laurent', 'Oscar Berg'] },
   { name: 'Solstice Formula', short: 'SOL', color: '#ffad4e', secondary: '#4c2919', drivers: ['Leo Fischer', 'Sam Okafor'] }
 ];
-export const TIRES = { soft: { color: '#ef615e', grip: 1.12, wear: 1.6, wet: .43 }, medium: { color: '#f2cb55', grip: 1, wear: 1, wet: .49 }, hard: { color: '#e8eee9', grip: .91, wear: .65, wet: .52 }, intermediate: { color: '#79d17b', grip: .84, wear: 1.05, wet: .88 }, wet: { color: '#7aaeff', grip: .73, wear: 1.2, wet: 1.15 } };
+// Grip by condition. Every compound loses grip as the track gets wetter; the order
+// between compounds changes, so tire choice matters but rain is never faster than dry.
+export const TIRES = {
+  soft: { color: '#ef615e', grip: 1.12, damp: .64, wet: .40, wear: 1.6 },
+  medium: { color: '#f2cb55', grip: 1.04, damp: .66, wet: .44, wear: 1 },
+  hard: { color: '#e8eee9', grip: .97, damp: .65, wet: .46, wear: .65 },
+  intermediate: { color: '#79d17b', grip: .88, damp: .83, wet: .64, wear: 1.05 },
+  wet: { color: '#7aaeff', grip: .82, damp: .76, wet: .75, wear: 1.2 }
+};
 export const WEATHER = ['Clear', 'Overcast', 'Light rain', 'Heavy rain'];
 export const DEFAULT_POINTS = [[.18,.73],[.12,.51],[.18,.22],[.38,.13],[.57,.20],[.72,.13],[.88,.25],[.88,.48],[.73,.55],[.78,.75],[.61,.86],[.48,.73],[.34,.85]];
 export const PRESETS = [
@@ -41,6 +49,11 @@ export function atTrack(track, distance, offset=0) {
   return {x:p.x+(q.x-p.x)*t+Math.cos(yaw)*offset,z:p.z+(q.z-p.z)*t-Math.sin(yaw)*offset,yaw,index:lo};
 }
 export function angleDiff(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b));}
-export function tireGrip(type, weather, wear=0){const t=TIRES[type]||TIRES.medium;const wet=weather==='Heavy rain'?1:weather==='Light rain'?.65:0;return (t.grip*(1-wet)+t.wet*wet)*(1-clamp(wear,0,100)*.004);}
+export function tireGrip(type, weather, wear=0){
+  const t=TIRES[type]||TIRES.medium,base=weather==='Heavy rain'?t.wet:weather==='Light rain'?t.damp:t.grip;
+  return base*(1-clamp(wear,0,100)*.004);
+}
 export function scoreSeason(results) { const pts=[25,18,15,12,10,8,6,4,2,1];const totals=Array(10).fill(0);results.forEach(r=>r.forEach((id,i)=>{if(id>=0&&id<10)totals[id]+=pts[i]||0;}));return totals; }
-export function defaultState(){return {version:1,tracks:structuredClone(PRESETS),selectedTrack:'verdant',car:{primary:'#d8ff36',secondary:'#222b25',accent:'#f4f6e9',number:27,pattern:'Split',rim:'#c5ccbf',topSpeed:335,downforce:65,brakes:70,suspension:55},cars:{},race:{laps:3,weather:'Clear',tire:'medium',fuel:30,difficulty:70,damage:true,pitLap:2,pitTire:'hard'},season:{name:'2026 World Series',rounds:[{track:'verdant',weather:'Clear',laps:3,pits:[{lap:2,tire:'hard'}]},{track:'coastal',weather:'Light rain',laps:3,pits:[{lap:2,tire:'intermediate'}]},{track:'alpine',weather:'Overcast',laps:3,pits:[{lap:2,tire:'hard'}]}],results:[]},records:{}};}
+// Lap times are only comparable within one physics model.
+export const PHYSICS_VERSION=2;
+export function defaultState(){return {version:1,physics:PHYSICS_VERSION,view:{camera:'chase',quality:'auto'},tracks:structuredClone(PRESETS),selectedTrack:'verdant',car:{primary:'#d8ff36',secondary:'#222b25',accent:'#f4f6e9',number:27,pattern:'Split',rim:'#c5ccbf',topSpeed:335,downforce:65,brakes:70,suspension:55},cars:{},race:{laps:3,weather:'Clear',tire:'medium',fuel:30,difficulty:70,damage:true,pitLap:2,pitTire:'hard'},season:{name:'2026 World Series',rounds:[{track:'verdant',weather:'Clear',laps:3,pits:[{lap:2,tire:'hard'}]},{track:'coastal',weather:'Light rain',laps:3,pits:[{lap:2,tire:'intermediate'}]},{track:'alpine',weather:'Overcast',laps:3,pits:[{lap:2,tire:'hard'}]}],results:[]},records:{}};}

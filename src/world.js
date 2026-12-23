@@ -3,11 +3,12 @@ import {atTrack, angleDiff, clamp, mod} from './core.js';
 // One source of truth for the rendered wall, runoff and collision footprint.
 export const RUNOFF = {curb: .85, verge: 1.6, wall: 8, wallHeight: 1.35, wallThickness: .4};
 export const CAR_SHAPE = {radius: 1.3, probes: [-1.9, -.95, 0, .95, 1.9]};
+// drag is a deceleration per m/s of speed.
 export const SURFACES = {
   asphalt: {grip: 1, drag: 0, wear: 1, loose: 0},
-  curb: {grip: .95, drag: .25, wear: 1.2, loose: 0},
-  grass: {grip: .62, drag: 2.5, wear: 2, loose: .25},
-  gravel: {grip: .4, drag: 5.5, wear: 5, loose: 1}
+  curb: {grip: .94, drag: .004, wear: 1.2, loose: 0},
+  grass: {grip: .55, drag: .09, wear: 2, loose: .25},
+  gravel: {grip: .42, drag: .3, wear: 5, loose: 1}
 };
 export function surfaceAt(track, offset) {
   const outside=Math.abs(offset)-track.width/2;
@@ -84,7 +85,7 @@ export function moveWithinBarriers(track,car,dx,dz,heading=car.heading) {
   return {hit,nx,nz};
 }
 export function resetWorld(track,car) {
-  const p=atTrack(track,car.distance,car.offset);car.world={x:p.x,z:p.z};car.heading=p.yaw;car.travelHeading=p.yaw;car.steering=0;car.slip=0;car.contactVX=0;car.contactVZ=0;
+  const p=atTrack(track,car.distance,car.offset);car.world={x:p.x,z:p.z};car.heading=p.yaw;car.travelHeading=p.yaw;car.steering=0;car.slip=0;car.contactVX=0;car.contactVZ=0;car.yawRate=0;car.yawSlip=0;
 }
 export function ghostPose(ghost,time,track) {
   const a=ghost?.samples;if(!a?.length||time>ghost.time)return null;

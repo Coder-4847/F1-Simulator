@@ -1,13 +1,13 @@
 # APEX Formula Simulator — Project Handoff
 
-Last updated: 2026-09-16
+Last updated: 2026-12-23
 
 ## Project identity
 
 - Product: **APEX Formula Motorsport**, a self-contained arcade Formula racing simulator.
 - Repository: `https://github.com/Coder-4847/F1-Simulator.git`
 - Production site: `https://coder-4847.github.io/F1-Simulator/`
-- Runtime: browser-native HTML, CSS, JavaScript, Canvas 2D, and WebGL. There are no npm dependencies or build step.
+- Runtime: browser-native HTML, CSS, JavaScript, Canvas 2D, and Three.js bundled in `vendor/three.js`. There is no npm install or build step.
 - Local requirement: Node.js 20 or newer.
 
 ## Start and verify
@@ -46,11 +46,12 @@ Before pushing changes, run `npm test`, then manually run the browser checks and
 - `src/core.js` — teams, tires, weather, default state, track generation/interpolation, scoring, and formatting.
 - `src/world.js` — shared runoff dimensions, surface definitions, world/track projection, swept barrier collision, footprint clearance, and ghost interpolation.
 - `src/race.js` — deterministic race simulation, player/AI movement, pits, fuel, tires, damage, laps, recovery, and standings.
-- `src/render.js` — procedural car mesh, garage renderer, minimaps, and race-renderer entry point.
-- `src/scene.js` — native WebGL renderer and procedural circuit environment.
+- `src/car-physics.js`, `src/ai.js`, `src/puddles.js` — shared car model, AI drivers, standing water.
+- `src/car-model.js`, `src/render.js` — car geometry and liveries; garage view, maps and renderer entry point.
+- `src/scene.js` — Three.js race renderer, with `circuit-scene.js`, `environment.js`, `effects.js`, `cameras.js`, `quality.js` and `textures.js`.
 - `src/app.js` — navigation, screens, input, state persistence, track editor, garage, race loop, seasons, import/export, and HUD.
-- `tests/simulation.test.mjs` — 47 engine/regression tests.
-- `tests/browser.html` and `tests/browser.js` — 58 isolated end-to-end browser checks and visual scene controls.
+- `tests/simulation.test.mjs` plus `races.test.mjs` and `driving.test.mjs` — 62 engine tests, run in parallel by `node --test`.
+- `tests/browser.html` and `tests/browser.js` — 63 isolated end-to-end browser checks and visual scene controls.
 - `scripts/export-model.mjs` — regenerates the default OBJ/MTL assets.
 - `server.mjs` — dependency-free local static server.
 - `.github/workflows/ci.yml` — runs the simulation tests on pushes and pull requests.
@@ -68,8 +69,8 @@ Before pushing changes, run `npm test`, then manually run the browser checks and
 
 At this handoff:
 
-- All **47** Node simulation tests pass.
-- All **58** browser integration checks pass.
+- All **62** Node simulation tests pass.
+- All **63** browser integration checks pass.
 - The AI completes all three preset circuits in clear and heavy-rain conditions.
 - Barrier stress tests try 30-meter movements through both walls around every preset circuit.
 - Browser checks cover keyboard driving/braking, Track Studio persistence, all ten car setups, OBJ/MTL export, seasons, multi-stop strategy, weather, fuel, backup/import, ghosts, WebGL rendering, and reload persistence.
@@ -126,3 +127,13 @@ When resuming work, read this file and `README.md`, run both test suites, and pr
 - Car contacts use oriented body shapes and relative impact speed. Contact forces follow the collision direction with gradual overlap correction; AI overtaking holds a lane briefly and slows behind nearby traffic.
 - AI requests extra service for worn tires, significant component damage or low fuel. Tire choice follows weather and remaining race distance; repairs and refueling support longer races. Same-lap repeat stops remain blocked.
 - Validation includes scenery clearance across all presets and widths, builder editing and persistence, contact behavior, and a ten-lap AI race with an unplanned tire stop.
+
+## Phase 1 rebuild (2026-12-23)
+
+- Plan: Phase 1 is driving, AI, rain, graphics and cameras (this entry). Phase 2 is crowd and engine audio, new UI and tutorial, a better track builder, short cutscenes if they look good, extras, and CrazyGames (SDK, one-click start, bundled fonts, under 20 MB, no F1 branding).
+- Axes: the simulation is left-handed (X right when facing +Z). The renderer negates X in `circuit-scene.js` and `scene.js`. Maps draw Z upward so they match.
+- Humans and AI both go through `stepCar`. `steeringRate` and `cornerLimit` must stay inverses, because the racing guide and AI braking depend on it.
+- Tire grip per condition is explicit in `TIRES` (`grip`, `damp`, `wet`). Tests require dry > light rain > heavy rain for every compound, by grip and by lap time.
+- `physics: 2` in the save marks the model lap records belong to. Increase `PHYSICS_VERSION` whenever lap times stop being comparable.
+- Circuit surfaces are laid side by side at one height, never stacked, which is what removed the green-gravel flicker.
+- Frame rate has only been measured on a software renderer. Real GPU and phone performance still needs checking.

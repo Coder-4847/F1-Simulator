@@ -1,6 +1,6 @@
 # APEX Formula Motorsport
 
-A self-contained, playable browser racing prototype with a procedural 3D open-wheel car. No build step or npm dependencies are required. Node.js 20+ is recommended.
+A self-contained browser racing game with procedural 3D cars, circuits and weather. No build step or npm install is required; Three.js is bundled in `vendor/`. Node.js 20+ is recommended.
 
 ## Run
 
@@ -33,6 +33,8 @@ Open **http://localhost:5173**. Run the simulation checks with `npm test`.
 | A / D or Left / Right | Steer the car directly |
 | B | Request a pit stop at the next eligible start/finish entry |
 | R | Recover with a five-second time penalty and immediate driving |
+| C | Change camera: chase, far chase, halo, nose, TV |
+| Q | Look back (hold) |
 | Escape | Pause and edit AI difficulty or the next pit service |
 
 Touch buttons are available on narrow screens. Planned stops apply to Grand Prix and championship races only, once on each specified lap from lap 2 onward. Practice and time trial have manual pit requests only. The HUD shows the next planned pit lap or NO PLANNED STOP. Tires, repairs and fuel are serviced while stopped alongside the track.
@@ -41,28 +43,31 @@ Touch buttons are available on narrow screens. Planned stops apply to Grand Prix
 
 This is an arcade prototype, not a Codemasters-equivalent physics simulation. The player controls world-space heading, throttle and brake; steering does not follow the track automatically. Physics runs in small substeps. Damage models front wing, engine and suspension performance and terminal retirement; severe damage removes the front wing visually. There is no soft-body deformation, detached debris, licensed content, online multiplayer or audio yet. Forecasts are fixed for each race. AI cars still racing are classified by progress when the player finishes. Best laps are not separated by weather or setup.
 
-The race renderer uses native WebGL with a depth buffer, procedural asphalt/grass/gravel textures, continuous barriers, trees, grandstands, flags, tents and distant hills. WebGL support is required. Garage and maps use Canvas 2D. The car model is defined in `src/render.js` in meters, with Y up and +Z forward. Saved data lives under `apex-formula-v1` in browser local storage. Keep exported OBJ and MTL files in the same directory. A ready-to-use default model is also included in `assets/apex-v26.obj` and `assets/apex-v26.mtl`; regenerate it with `node scripts/export-model.mjs`.
+The renderer uses Three.js (WebGL 2) with sun shadows, image-based lighting, bloom, planar wet-road reflections, spray, rain, skid marks, sparks and an animated crowd. Every texture is painted in code, so there are no image assets. Graphics quality is Automatic, Low, Medium or High; Automatic lowers itself when frames are slow. Add `?quality=high` to the address to force a level. The car model is defined in `src/car-model.js` in meters, with Y up and +Z forward. Saved data lives under `apex-formula-v1` in browser local storage. Keep exported OBJ and MTL files in the same directory. A ready-to-use default model is also included in `assets/apex-v26.obj` and `assets/apex-v26.mtl`; regenerate it with `node scripts/export-model.mjs`.
 
 ## Files
 
-- `src/core.js` — circuit interpolation, series definitions and defaults
-- `src/race.js` — deterministic frame-step simulation
-- `src/render.js` — car geometry, garage view and circuit maps
-- `src/scene.js` — depth-tested race renderer and procedural scenery
-- `src/world.js` — shared runoff geometry, swept barriers and ghost interpolation
+- `src/core.js` — circuit interpolation, series definitions, tires and defaults
+- `src/race.js` — race flow: laps, pits, penalties, results
+- `src/car-physics.js`, `src/handling.js` — the one car model used by players and AI
+- `src/ai.js`, `src/traffic.js` — AI drivers, car contact and AI pit decisions
+- `src/racing-line.js`, `src/puddles.js` — racing line, braking guide and standing water
+- `src/world.js` — runoff geometry, swept barriers and ghost interpolation
+- `src/scene.js` — race renderer; `src/circuit-scene.js`, `src/environment.js`, `src/effects.js`, `src/cameras.js`, `src/quality.js`, `src/textures.js` — its parts
+- `src/car-model.js` — car geometry, liveries and OBJ export
+- `src/render.js` — garage view and circuit maps
 - `src/app.js` — screens, input, persistence and orchestration
-- `style.css` — responsive paddock interface and race HUD
-- `tests/simulation.test.mjs` — simulation regression checks
+- `scripts/three-entry.js` — what `vendor/three.js` contains and how to rebuild it
 
 ## Verification
 
-`npm test` runs 47 regression checks, including a complete two-lap race, AI finishes on all three presets in clear/heavy-rain conditions, high-speed collisions around both walls, gravel effects, tire/fuel/pit behavior, retirement, and ghost/recovery handling.
+`npm test` runs 62 regression checks in parallel, including a complete two-lap race, AI finishes on all three presets in clear/heavy-rain conditions, high-speed collisions around both walls, gravel effects, tire/fuel/pit behavior, retirement, and ghost/recovery handling.
 
-Open `http://localhost:5173/tests/browser.html` and choose **Run UI checks** for 58 repeatable browser integration checks, including keyboard driving, custom tracks, all ten car setups, model export, season strategies, ghosts, and backup/import. They use the isolated `apex-formula-test` save, preserving your normal paddock. The same page provides visual scene checks by circuit, sector, weather, and ghost visibility. Custom self-intersecting circuits remain unsupported; keep the racing corridor clear of itself.
+Open `http://localhost:5173/tests/browser.html` and choose **Run UI checks** for 63 repeatable browser integration checks, including keyboard driving, custom tracks, all ten car setups, model export, season strategies, ghosts, and backup/import. They use the isolated `apex-formula-test` save, preserving your normal paddock. The same page provides visual scene checks by circuit, sector, weather, and ghost visibility. Custom self-intersecting circuits remain unsupported; keep the racing corridor clear of itself.
 
 ## Driving assists and AI
 
-Braking overrides held throttle. Hold S / Down to brake to a stop and then reverse (up to 29 km/h). W stops reverse motion before accelerating forward; Space brakes without reversing. Steering sensitivity is reduced and input ramps in and recenters smoothly. A healthy car can accelerate past 50 km/h on gravel from rest; steering at speed induces oversteer and sliding. R services and recenters the car immediately, adds five seconds, and invalidates the current lap.
+Braking overrides held throttle. Hold S / Down to brake to a stop and then reverse (up to 29 km/h). W stops reverse motion before accelerating forward; Space brakes without reversing. Steering input ramps in and recenters smoothly. A healthy car can accelerate past 50 km/h on gravel from rest; steering at speed induces oversteer and sliding. R services and recenters the car immediately, adds five seconds, and invalidates the current lap.
 
 A dynamic racing line appears in every driving mode: green to accelerate, yellow to lift, red to brake. The path smooths corner apexes and exits within the available road width; speed guidance uses actual steering authority, braking distance, tire grip, wear, weather and component damage. AI difficulty spans 0 (easy) to 100 (hard), available in Grand Prix setup, championship strategy, and the race pause menu; changes save for later sessions.
 
@@ -93,3 +98,11 @@ The split-screen pause menu has individually labeled tire/refuel settings and no
 - Car contacts use oriented body shapes and relative impact speed. Contact forces follow the collision direction with gradual overlap correction; AI overtaking holds a lane briefly and slows behind nearby traffic.
 - AI requests extra service for worn tires, significant component damage or low fuel. Tire choice follows weather and remaining race distance; repairs and refueling support longer races. Same-lap repeat stops remain blocked.
 - Validation includes scenery clearance across all presets and widths, builder editing and persistence, contact behavior, and a ten-lap AI race with an unplanned tire stop.
+
+## Driving, AI and graphics rebuild (2026-12-23)
+
+- **Rain:** every tire is slower in light rain than in the dry, and slower again in heavy rain. Before, full wets in heavy rain out-gripped dry softs. Standing water causes aquaplaning; intermediates suit light rain and wets suit heavy rain.
+- **Physics:** grip grows with speed through downforce, braking and cornering share the same tire grip, cars slide and recover, slipstreaming adds speed, and walls redirect a car along them. A struck car is no longer launched forward.
+- **AI:** drivers use the same physics as the player, follow the racing line, brake for corners, overtake, defend, leave room, and make occasional mistakes. Each has a personality in `src/ai.js`.
+- **Maps:** the minimap and track studio now show circuits the way they drive. They used to be mirrored. Saved circuits drive exactly as before.
+- **Lap records** set under the old physics are cleared once, because they are not comparable (`physics` in the save).

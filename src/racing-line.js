@@ -1,5 +1,5 @@
 import {atTrack,angleDiff,clamp,mod} from './core.js';
-import {cornerLimit,handlingGrip} from './handling.js';
+import {cornerLimit,brakingLimit} from './handling.js';
 const paths=new WeakMap();
 export function racingPath(track){
   if(paths.has(track))return paths.get(track);
@@ -25,14 +25,20 @@ export function racingPath(track){
 }
 export function linePoint(track,distance){
   const {points,step}=racingPath(track),n=mod(distance,track.length)/step,i=Math.floor(n),t=n-i,a=points[i],b=points[(i+1)%points.length];
-  return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,yaw:a.yaw+angleDiff(b.yaw,a.yaw)*t,curvature:a.curvature+(b.curvature-a.curvature)*t};
+  return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,yaw:a.yaw+angleDiff(b.yaw,a.yaw)*t,curvature:a.curvature+(b.curvature-a.curvature)*t,offset:a.offset+(b.offset-a.offset)*t};
 }
-export function guideSpeed(race,distance){
-  const car=race.cars[race.viewPlayer||0],grip=handlingGrip(car,race.weather),braking=Math.max(3,(14+car.setup.brakes*.13)*grip*.9);
+// Fastest speed here that still allows braking for everything ahead.
+export function plannedSpeed(track,car,weather,distance,{pace=1,brakeUse=.85,range=0}={}){
+  // Look far enough to stop for a slow corner: a wet track needs twice the distance.
+  const fast=Math.max(55,Math.abs(car.speed));
+  range||=Math.min(520,60+fast*fast/(2*brakeUse*brakingLimit(car,weather,fast*.6)));
   let target=car.setup.topSpeed/3.6;
-  for(let look=0;look<=160;look+=10){
-    const corner=cornerLimit(car,race.weather,linePoint(race.track,distance+look).curvature)*.96;
-    target=Math.min(target,Math.sqrt(corner*corner+2*braking*look));
+  for(let look=0;look<=range;look+=10){
+    const corner=cornerLimit(car,weather,linePoint(track,distance+look).curvature)*pace;
+    target=Math.min(target,Math.sqrt(corner*corner+2*brakingLimit(car,weather,corner)*brakeUse*look));
   }
   return target;
+}
+export function guideSpeed(race,distance){
+  return plannedSpeed(race.track,race.cars[race.viewPlayer||0],race.weather,distance,{pace:.95,brakeUse:.8});
 }
