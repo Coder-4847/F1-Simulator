@@ -5,7 +5,7 @@ export const LOOKS={
   day:DAY,
   sunset:{...DAY,sunDir:[.3,.26,-.9],sun:'#ffb36b',sunPower:3.2,zenith:'#5b3fb8',horizon:'#ff8a5c',low:'#ffd66e',ground:'#c98a5a',cloud:'#ff9ec4',cover:.42,fog:'#ffae7c',near:240,far:2100,ambient:1.75,disc:2},
   alpine:{...DAY,sun:'#ffffff',zenith:'#1f62d6',horizon:'#8fd4ff',low:'#f0fbff',cover:.36,fog:'#c4e8fb',far:2600},
-  night:{...DAY,sunDir:[-.4,.7,.35],sun:'#9fb4ff',sunPower:2,zenith:'#120a35',horizon:'#5a1f86',low:'#ff4fa0',ground:'#2a1c4c',cloud:'#5b3a94',cover:.3,fog:'#4a1f78',near:170,far:1500,ambient:2.4,env:.6,exposure:1.05,disc:.9,stars:1},
+  night:{...DAY,sunDir:[-.4,.7,.35],sun:'#c9d2ff',sunPower:3.1,zenith:'#120a35',horizon:'#5a1f86',low:'#ff4fa0',ground:'#2a1c4c',cloud:'#5b3a94',cover:.3,fog:'#4a1f78',near:170,far:1500,ambient:3.1,env:.8,exposure:1.2,disc:.9,stars:1},
   Overcast:{...DAY,sun:'#eef2f6',sunPower:1.5,zenith:'#7f95ad',horizon:'#c2d0da',low:'#dde6ea',cloud:'#e6ecf0',cover:.85,fog:'#c0ced8',near:180,far:1700,ambient:1.95,disc:0},
   'Light rain':{...DAY,sun:'#dce6f0',sunPower:1.1,zenith:'#5c7391',horizon:'#93a8ba',low:'#a9bac6',cloud:'#b2c0cc',cover:.9,fog:'#93a7b8',near:80,far:900,ambient:1.75,disc:0},
   'Heavy rain':{...DAY,sun:'#c2d0e2',sunPower:.8,zenith:'#37496a',horizon:'#64788f',low:'#74889c',cloud:'#73869a',cover:1,fog:'#64788f',near:35,far:520,ambient:1.6,disc:0}

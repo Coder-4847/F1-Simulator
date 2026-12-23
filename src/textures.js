@@ -32,7 +32,7 @@ export const armco=()=>build('armco',()=>{const [c,x]=canvasOf(32,16);['#dfe5ea'
 export const fence=()=>build('fence',()=>{const [c,x]=canvasOf(16);x.fillStyle='#c6d0d8';for(let i=0;i<16;i++){x.fillRect(i,i,1,1);x.fillRect(15-i,i,1,1);}return wrap(c);});
 export const checker=()=>build('checker',()=>{const [c,x]=canvasOf(16,4);for(let i=0;i<8;i++)for(let j=0;j<2;j++){x.fillStyle=(i+j)%2?'#1c1a26':'#ffffff';x.fillRect(i*2,j*2,2,2);}return wrap(c);});
 // Lit office windows for the night skyline.
-export const windows=()=>build('windows',()=>{const [c,x]=canvasOf(32,64),r=rng(23);x.fillStyle='#120f26';x.fillRect(0,0,32,64);for(let j=1;j<63;j+=3)for(let i=1;i<31;i+=3){if(r()<.55)continue;x.fillStyle=['#ffd76a','#ff7ad9','#6ae4ff','#fff1c0'][Math.floor(r()*4)];x.fillRect(i,j,2,2);}return wrap(c);});
+export const windows=()=>build('windows',()=>{const [c,x]=canvasOf(32,64),r=rng(23);x.fillStyle='#1a1438';x.fillRect(0,0,32,64);for(let j=2;j<62;j+=8)for(let i=2;i<30;i+=8){if(r()<.5)continue;x.fillStyle=['#ffd76a','#ff7ad9','#6ae4ff','#fff1c0'][Math.floor(r()*4)];x.fillRect(i,j,4,5);}const t=wrap(c);t.anisotropy=1;return t;});
 // Particles are small stepped discs rather than soft blobs.
 export const softDot=()=>build('dot',()=>{const [c,x]=canvasOf(8);x.fillStyle='#fff';for(const [a,b,w,h] of [[2,0,4,8],[0,2,8,4],[1,1,6,6]])x.fillRect(a,b,w,h);const t=wrap(c);t.wrapS=t.wrapT=T.ClampToEdgeWrapping;return t;});
 

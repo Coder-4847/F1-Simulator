@@ -144,3 +144,18 @@ h1:not(.hero h1){font-size:64px;line-height:.9}h2{font-size:44px;line-height:1}h
 @media(max-width:620px),(max-height:430px){h1:not(.hero h1){font-size:48px}.play{font-size:46px}.mode b{font-size:26px}.race-message,.pit-game b{font-size:30px}}
 @media(max-width:620px){.touch .touch-extra{bottom:206px}.touch .coach{top:206px}}
 @media(max-height:640px) and (min-width:901px),(max-height:640px) and (min-width:621px){.screen:not(.touch) .coach,.race-screen:not(.touch) .coach{top:112px;font-size:22px}}
+
+/* Form controls and icons as pixel art; browsers draw these smooth and round by default. */
+svg.px{width:24px;height:24px;fill:currentColor;stroke:none}.unlocks svg.px,.unlock svg.px,.coach svg.px{width:18px;height:18px;vertical-align:-2px}.mode-icon svg.px,.radio svg.px,.place strong svg.px{width:36px;height:36px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:30px;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border:3px solid var(--edge);background:repeating-linear-gradient(90deg,#7468cf 0 9px,#4d4690 9px 12px)}
+input[type=range]::-moz-range-track{height:6px;border:3px solid var(--edge);background:repeating-linear-gradient(90deg,#7468cf 0 9px,#4d4690 9px 12px)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:26px;margin-top:-10px;background:#fff;border:3px solid var(--edge);box-shadow:inset -3px -3px #a9a4d6}
+input[type=range]::-moz-range-thumb{width:12px;height:20px;background:#fff;border:3px solid var(--edge);border-radius:0;box-shadow:inset -3px -3px #a9a4d6}
+select{-webkit-appearance:none;appearance:none;padding-right:40px!important;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffc72e' d='M0 0h9v2h-9zM1 2h7v1h-7zM2 3h5v1h-5zM3 4h3v1h-3zM4 5h1v1h-1z'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 11px center!important;background-size:18px 12px!important}
+.check input{-webkit-appearance:none;appearance:none;width:26px;height:26px;margin:0;flex:none;background:var(--ground);border:3px solid var(--edge);box-shadow:inset 0 0 0 2px var(--line);cursor:pointer}
+.check input:checked{background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%231b1430' d='M7 2h2v2h-1v1h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1v-2h2v1h1v1h1v-1h1v-1h1z'/%3E%3C/svg%3E") center/20px 20px no-repeat;box-shadow:none}
+input[type=color]{-webkit-appearance:none;appearance:none;padding:3px}input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch,input[type=color]::-moz-color-swatch{border:0;border-radius:0}
+.more summary{list-style:none;display:flex;align-items:center;gap:10px}.more summary::-webkit-details-marker{display:none}.more summary:before{content:'+';color:var(--accent);font-size:28px;line-height:.7;width:14px}.more[open] summary:before{content:'-'}
+#toast{transition:none}.hud{transition:none}
+*{scrollbar-color:var(--accent) var(--edge)}::-webkit-scrollbar{width:16px;height:16px}::-webkit-scrollbar-track{background:var(--edge)}::-webkit-scrollbar-thumb{background:var(--raised);border:3px solid var(--edge)}

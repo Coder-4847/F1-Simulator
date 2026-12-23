@@ -2,6 +2,15 @@
 
 A pixel-art 3D racing game for the browser, in the spirit of 1990s arcade racers. Cars, circuits, weather, sound and music are all made in code. No build step or npm install is required; Three.js is bundled in `vendor/`. Node.js 20+ is recommended.
 
+**[Play it in your browser](https://coder-4847.github.io/F1-Simulator/)**
+
+![Title screen with a live race behind it](docs/title.png)
+
+| | |
+| --- | --- |
+| ![Racing through green hills](docs/race.png) | ![Pit stop with the timing bar](docs/pit.png) |
+| ![Neon Bay Street Circuit at night](docs/neon.png) | ![Track builder with 3D preview](docs/builder.png) |
+
 ## Run
 
 ```sh
@@ -68,24 +77,14 @@ The renderer uses Three.js (WebGL 2). The scene is drawn at a low resolution, th
 - `src/track-studio.js`, `src/track-editor.js` — track builder screen; validation, templates and share codes
 - `src/pit-lane.js`, `src/rewind.js`, `src/radio.js`, `src/timing.js` — pit lane and stops, rewind, race engineer, sector times
 - `src/pixels.js`, `src/music.js` — pixel-art post-processing, chiptune music
-- `src/audio.js`, `src/input.js`, `src/coach.js`, `src/progress.js`, `src/platform.js`, `src/ui.js` — sound, touch and gamepad, first-race lesson, progression, CrazyGames SDK, markup helpers
-- `scripts/build-crazygames.mjs` — builds the CrazyGames upload
-- `store/` — CrazyGames upload: game zip, covers, preview videos and the upload guide
+- `src/audio.js`, `src/input.js`, `src/coach.js`, `src/progress.js`, `src/ui.js`, `src/icons.js` — sound, touch and gamepad, first-race lesson, progression, markup helpers, pixel icons
 - `src/render.js` — garage view and circuit maps
 - `src/app.js` — screens, input, persistence and orchestration
 - `scripts/three-entry.js` — what `vendor/three.js` contains and how to rebuild it
 
-## CrazyGames build
-
-```sh
-npm run build:crazygames
-```
-
-This writes `dist/apex-formula-crazygames.zip`. A copy of the current build is in `store/`, next to `store/UPLOAD-GUIDE.md`. The build adds the CrazyGames SDK tag to `index.html`. The normal site never loads that SDK. Ads are requested only between races, and rewarded ads only when the player asks for double XP. The game keeps working when the SDK is blocked.
-
 ## Verification
 
-`npm test` runs 86 regression checks in parallel, including a complete two-lap race, AI finishes on every preset in clear/heavy-rain conditions, high-speed collisions around both walls, gravel effects, tire/fuel/pit behavior, retirement, and ghost/recovery handling.
+`npm test` runs 85 regression checks in parallel, including a complete two-lap race, AI finishes on every preset in clear/heavy-rain conditions, high-speed collisions around both walls, gravel effects, tire/fuel/pit behavior, retirement, and ghost/recovery handling.
 
 Open `http://localhost:5173/tests/browser.html` and choose **Run UI checks** for 73 repeatable browser integration checks, including keyboard driving, custom tracks, all ten car setups, model export, season strategies, ghosts, and backup/import. They use the isolated `apex-formula-test` save, preserving your normal paddock. The same page provides visual scene checks by circuit, sector, weather, and ghost visibility. Custom self-intersecting circuits remain unsupported; keep the racing corridor clear of itself.
 

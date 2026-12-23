@@ -1,16 +1,14 @@
 import {clamp} from './core.js';
 import {Music} from './music.js';
 // All sound is synthesized with Web Audio, so there are no audio files to download or license.
-let ctx=null,master,bus,noise,rig=null,music=null,tune=null,quietMusic=false,settings={muted:false,volume:.8,music:.5},blocked=false;
+let ctx=null,master,bus,noise,rig=null,music=null,tune=null,quietMusic=false,settings={muted:false,volume:.8,music:.5};
 const param=(p,v,t=.05)=>p.setTargetAtTime(v,ctx.currentTime,t);
 const gain=(v,to)=>{const g=ctx.createGain();g.gain.value=v;g.connect(to);return g;};
 const filter=(type,f,q,to)=>{const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q;n.connect(to);return n;};
-function level(){if(!ctx)return;param(master.gain,settings.muted||blocked?0:settings.volume*.9,.03);param(music.out.gain,(settings.music??.5)*(tune==='race'?.62:.9)*(quietMusic?.3:1),.12);}
+function level(){if(!ctx)return;param(master.gain,settings.muted?0:settings.volume*.9,.03);param(music.out.gain,(settings.music??.5)*(tune==='race'?.62:.9)*(quietMusic?.3:1),.12);}
 // Chooses the background tune: 'menu', 'race' or null.
 export function playMusic(name,quiet=false){if(tune===name&&quiet===quietMusic)return;tune=name;quietMusic=quiet;if(ctx){music.play(name);level();}}
 export function configureAudio(next){settings={...settings,...next};level();}
-// Silences everything for ads or a muted platform without changing the player's own setting.
-export function blockAudio(on){blocked=on;level();}
 export function unlockAudio(){
   if(!ctx){
     const Context=globalThis.AudioContext||globalThis.webkitAudioContext;if(!Context)return;
@@ -31,7 +29,7 @@ function burst(length,{freq=800,q=.7,volume=.4,type='lowpass',delay=0,rate=1}={}
   const t=ctx.currentTime+delay,s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=noise;s.playbackRate.value=rate;g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.0008,t+length);g.connect(bus);s.connect(filter(type,freq,q,g));s.start(t,Math.random()*2);s.stop(t+length+.02);
 }
 export function sound(name){
-  if(!ctx||settings.muted||blocked)return;
+  if(!ctx||settings.muted)return;
   switch(name){
     case'click':tone(620,.05,{type:'triangle',volume:.1,slide:.7});break;
     case'light':tone(440,.22,{type:'square',volume:.09});break;

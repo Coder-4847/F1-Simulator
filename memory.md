@@ -69,7 +69,7 @@ Before pushing changes, run `npm test`, then manually run the browser checks and
 
 At this handoff:
 
-- All **86** Node simulation tests pass.
+- All **85** Node simulation tests pass.
 - All **73** browser integration checks pass.
 - The AI completes every preset circuit in clear and heavy-rain conditions.
 - Barrier stress tests try 30-meter movements through both walls around every preset circuit.
@@ -130,7 +130,7 @@ When resuming work, read this file and `README.md`, run both test suites, and pr
 
 ## Phase 1 rebuild (2026-12-23)
 
-- Plan: Phase 1 is driving, AI, rain, graphics and cameras (this entry). Phase 2 is crowd and engine audio, new UI and tutorial, a better track builder, short cutscenes if they look good, extras, and CrazyGames (SDK, one-click start, bundled fonts, under 20 MB, no F1 branding).
+- Plan: Phase 1 is driving, AI, rain, graphics and cameras (this entry). Phase 2 is crowd and engine audio, new UI and tutorial, a better track builder, short cutscenes if they look good and extras.
 - Axes: the simulation is left-handed (X right when facing +Z). The renderer negates X in `circuit-scene.js` and `scene.js`. Maps draw Z upward so they match.
 - Humans and AI both go through `stepCar`. `steeringRate` and `cornerLimit` must stay inverses, because the racing guide and AI braking depend on it.
 - Tire grip per condition is explicit in `TIRES` (`grip`, `damp`, `wet`). Tests require dry > light rain > heavy rain for every compound, by grip and by lap time.
@@ -145,7 +145,6 @@ When resuming work, read this file and `README.md`, run both test suites, and pr
 - `race.intro` counts down before the lights; `race.podium` switches the renderer to the podium. Neither exists in split screen.
 - `keys.analog[id]` carries touch and gamepad values into `stepRace`. The keyboard brake always wins.
 - Share codes, imported files and saved circuits go through `cleanTrack` / `validPoint`, because they can come from strangers. Keep it that way for any new track field.
-- CrazyGames facts came from search results, since docs.crazygames.com was not reachable: SDK address, async `init()`, 50 MB initial download, 1,500 files, ads off in Basic Launch. The real SDK has never been loaded; only a stand-in was tested.
 - Not tested: real GPU or phone frame rate, a physical gamepad, and how the synthesized sound actually sounds.
 
 ## Retro rebuild (2026-12-23)
@@ -156,6 +155,6 @@ When resuming work, read this file and `README.md`, run both test suites, and pr
 - `src/rewind.js` stores snapshots; any new car or race state that changes while driving must survive a rewind. Rewinding sets `invalidLap`.
 - `createRace(..., demo=true)` is a race of computer drivers, used on the title screen.
 - New presets reach old saves in `migrate()` only when `PHYSICS_VERSION` increases.
-- `store/` holds the CrazyGames upload. Rebuild the zip with `npm run build:crazygames` and copy it there after any game change.
-- Plan: the CrazyGames draft is prepared now. The owner submits it for review themself on January 10, 2027.
-- Still not tested: real GPU or phone frame rate, a physical gamepad, the real CrazyGames SDK, and how the sound actually sounds.
+- Still not tested: real GPU or phone frame rate, a physical gamepad, and how the sound actually sounds.
+- The game is published only on GitHub Pages. There is no portal build, SDK or advertising, and there are no plans for one.
+- Interface pixel art: icons are 12 by 12 grids in `src/icons.js`; maps go through `pixelLayer` in `src/render.js`, which cuts soft edges; form controls are restyled at the end of `style.css`.

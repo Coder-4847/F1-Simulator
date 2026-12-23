@@ -5,7 +5,6 @@ import {validateTrack,trackProblem,shareCode,readCode,cleanTrack,TEMPLATES} from
 import {createRace,stepRace} from '../src/race.js';
 import {resetWorld} from '../src/world.js';
 import {levelOf,grant,raceReward,dailyChallenge,completeDaily,dayKey,UNLOCKS} from '../src/progress.js';
-import {platform,initPlatform,showAd,gameplay,loadingDone} from '../src/platform.js';
 import {createCoach,coachText} from '../src/coach.js';
 const alpine=PRESETS.find(p=>p.id==='alpine')||PRESETS[2];
 const solo=(points,width=13)=>{const r=createRace(defaultState(),{...makeTrack(points,width),id:'x'},'test');r.countdown=0;r.pitPlan=[];return r;};
@@ -46,12 +45,6 @@ test('daily challenge is the same for everyone, always valid, and pays once a da
 test('analog input is proportional and never outranks the keyboard brake',()=>{
   const drive=(a,held=[])=>{const r=solo(PRESETS[0].points),keys=new Set(held);keys.analog=[a,null];for(let i=0;i<60;i++)stepRace(r,keys,.02);return r.cars[0].speed;};
   const half=drive({steer:0,throttle:.5,brake:0}),full=drive({steer:0,throttle:1,brake:0});assert.ok(half>1&&full>half+1);assert.ok(drive({steer:0,throttle:1,brake:0},['s'])<=0.5);
-});
-test('platform calls are safe without the SDK, and ads always hand control back',async()=>{
-  await initPlatform();loadingDone();gameplay(true);gameplay(false);assert.equal(await showAd(),false);
-  const calls=[];let mode='finish';globalThis.window={CrazyGames:{SDK:{init:async()=>{},environment:'local',game:{loadingStart(){},loadingStop(){},gameplayStart:()=>calls.push('start'),gameplayStop:()=>calls.push('stop'),settings:{muteAudio:true},addSettingsChangeListener(){}},ad:{requestAd(t,h){if(mode==='throw')throw Error('x');if(mode==='error')return h.adError({code:'unfilled'});h.adStarted();assert.ok(platform.adPlaying);h.adFinished();}}}}};
-  await initPlatform();assert.ok(platform.sdk&&platform.muted);gameplay(true);gameplay(true);gameplay(false);assert.deepEqual(calls,['start','stop']);
-  assert.equal(await showAd('rewarded'),true);mode='error';assert.equal(await showAd(),false);mode='throw';assert.equal(await showAd(),false);assert.equal(platform.adPlaying,false);platform.sdk=null;delete globalThis.window;
 });
 test('coach teaches throttle first and finishes',()=>{
   const m=createCoach(),r=solo(PRESETS[0].points),c=r.cars[0];let done=0;assert.match(coachText(m,r,false,.1,()=>done++),/accelerate/);
