@@ -18,7 +18,7 @@ function plan(r,c,driver,skill){
   const {track}=r,limit=track.width/2-1.35,speed=Math.max(0,c.speed),here=linePoint(track,c.distance),ahead=linePoint(track,c.distance+8+speed*.5);
   const others=[];
   for(const o of r.cars){
-    if(o===c||o.pitTime>0||(o.finished&&o.id<2&&!o.aiDriven))continue;
+    if(o===c||o.pitTime>0||(o.finished&&o.id<2&&!o.aiFinished))continue;
     const gap=gapTo(track,c,o);if(gap>-25&&gap<25+speed*1.8)others.push({o,gap,closing:c.speed-o.speed});
   }
   let pace=.82+skill*.15+driver.pace*.018+(r.weather.includes('rain')?driver.wet*.018:0),brakeUse=.62+skill*.2;
@@ -63,7 +63,8 @@ function plan(r,c,driver,skill){
   }
   lane=clamp(lane,-limit,limit);
   target*=1-Math.min(.08,Math.abs(lane-ahead.offset)*Math.abs(ahead.curvature)*.9);
-  c.aiPlan={target,lane:lane-ahead.offset,until:r.elapsed+.07+c.id*.002};
+  const racing=front&&front.gap<26||others.some(v=>v.gap<0&&v.gap>-18);
+  c.aiPlan={boost:skill>.25&&racing&&speed>32&&Math.abs(ahead.curvature)<.004&&c.boost>(c.boosting?.02:.5-driver.attack*.2)&&target>speed+4,target,lane:lane-ahead.offset,until:r.elapsed+.07+c.id*.002};
 }
 // Returns pedal and steering inputs for the same car model the player drives.
 export function aiControl(r,c,dt){
@@ -82,5 +83,5 @@ export function aiControl(r,c,dt){
   const wet=r.weather.includes('rain');
   // Beached or spun cars rejoin instead of blocking the circuit for the rest of the race.
   c.stuck=speed<2.2&&r.elapsed>3?(c.stuck||0)+dt:0;
-  return {steer:Math.abs(angle)>1.6?Math.sign(angle):steer,throttle:Math.abs(angle)>1.6?.4:wet?Math.min(throttle,.79-Math.abs(steer)*.25):throttle,brake,reverse:false,forward:true};
+  return {steer:Math.abs(angle)>1.6?Math.sign(angle):steer,throttle:Math.abs(angle)>1.6?.4:wet?Math.min(throttle,.79-Math.abs(steer)*.25):throttle,brake,reverse:false,forward:true,boost:c.aiPlan.boost};
 }

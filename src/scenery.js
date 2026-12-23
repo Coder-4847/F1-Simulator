@@ -3,15 +3,17 @@ import {RUNOFF,edgePoint} from './world.js';
 import {hash} from './puddles.js';
 import {linePoint} from './racing-line.js';
 import {terrainHeight} from './terrain.js';
+import {boxAt} from './pit-lane.js';
 // Check the complete circuit, including the closing segment and other nearby bends.
 export function sceneryClear(track,x,z,radius){
   const clearance=track.width/2+RUNOFF.wall+radius+1;
   return track.samples.every((p,i)=>{const q=track.samples[(i+1)%track.samples.length],dx=q.x-p.x,dz=q.z-p.z,t=clamp(((x-p.x)*dx+(z-p.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-p.x-dx*t,z-p.z-dz*t)>clearance;});
 }
 export const THEMES={
-  verdant:{tree:['oak','oak','pine'],grass:'#ffffff',hill:'#4f7a45',peak:'#5d8450',height:120},
-  coastal:{tree:['palm','palm','oak'],grass:'#f1e3ab',hill:'#a39a6a',peak:'#b9ad83',height:75},
-  alpine:{tree:['pine','pine','pine'],grass:'#d6ecc8',hill:'#4c6650',peak:'#eef3f7',height:330}
+  verdant:{tree:['oak','oak','autumn','pine'],grass:'#ffffff',hill:'#3f9a5a',peak:'#7cc86a',height:110},
+  coastal:{tree:['palm','palm','palm','oak'],grass:'#ffe9a0',hill:'#7a4d8e',peak:'#e27a78',height:80,sea:'#2f8fc4'},
+  alpine:{tree:['pine','snowpine','pine'],grass:'#d8f4e0',hill:'#3f6d8c',peak:'#ffffff',height:330},
+  neon:{tree:['palm','palm','palm'],grass:'#6a5fa8',hill:'#2a1650',peak:'#3d1f6e',height:60,city:true}
 };
 export const themeOf=track=>THEMES[track.theme]||THEMES[track.id]||THEMES.verdant;
 export const PROPS={stand:{label:'Grandstand',radius:13.4},tree:{label:'Tree',radius:2.6},tent:{label:'Tent',radius:8},tower:{label:'Marshal tower',radius:3},flag:{label:'Flag',radius:1}};
@@ -31,7 +33,8 @@ export function sceneryLayout(track){
     if(PROPS[kind])place(kind,x,z,p,index,side,PROPS[kind].radius,{placed:true,...(kind==='tree'?{size:1+hash(x)*.4,layer:0,tree:theme.tree[Math.floor(hash(x*1.9+z)*3)]}:{})});
   }
   // Pit buildings and the main grandstands frame the start line, then stands at corners.
-  for(let k=-2;k<=5;k++)add('pit',atTrack(track,k*17+8),k+2,-1,half+20.5,8.6);
+  // One garage block per team, lined up with its two pit boxes, then the race offices.
+  for(let k=0;k<6;k++)add('pit',atTrack(track,boxAt(k*2+.5)),k,-1,half+20.5,9.9);
   for(let k=-1;k<=3;k++)add('stand',atTrack(track,k*27),k+1,1,half+24,13.4,{main:true});
   if(track.scenery!=='none')track.samples.forEach((p,i)=>{
     const bend=linePoint(track,p.s).curvature;

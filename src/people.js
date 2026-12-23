@@ -8,19 +8,15 @@ function paint(g,color,code=0,limb=0){
   f.deleteAttribute('uv');f.setAttribute('color',new T.Float32BufferAttribute(a,3));f.setAttribute('tint',new T.Float32BufferAttribute(new Float32Array(n).fill(code),1));f.setAttribute('limb',new T.Float32BufferAttribute(new Float32Array(n).fill(limb),1));return f;
 }
 function limb(a,b,r0,r1,sides=6,open=true){
-  const p=new T.Vector3(...a),q=new T.Vector3(...b),d=q.clone().sub(p),g=new T.CylinderGeometry(r1,r0,d.length(),sides,1,open);
+  const p=new T.Vector3(...a),q=new T.Vector3(...b),d=q.clone().sub(p),g=new T.CylinderGeometry(r1,r0,d.length(),Math.min(6,sides),1,open);
   g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize()));g.translate((p.x+q.x)/2,(p.y+q.y)/2,(p.z+q.z)/2);return g;
 }
-const ball=(x,y,z,r,w=8,h=6,sx=1,sy=1,sz=1)=>{const g=new T.SphereGeometry(r,w,h);g.scale(sx,sy,sz);g.translate(x,y,z);return g;};
+const ball=(x,y,z,r,w=8,h=6,sx=1,sy=1,sz=1)=>{const g=new T.IcosahedronGeometry(r*1.08,Math.min(1,w>10?1:0));g.scale(sx,sy,sz);g.translate(x,y,z);return g;};
 // Tint codes: 0 as painted, 1 shirt, 2 skin, 3 hair or cap, 4 trousers. Limb codes: 1 left arm, 5 right arm.
 export function personGeometry(){
-  const parts=[paint(ball(0,1.54,.01,.105,7,6,.92,1.12,1),'#ffffff',2)],hair=new T.SphereGeometry(.118,7,3,0,Math.PI*2,0,Math.PI*.52);hair.scale(.95,1.1,1.02);hair.rotateX(-.35);hair.translate(0,1.555,-.012);parts.push(paint(hair,'#ffffff',3));
-  const torso=new T.CylinderGeometry(.185,.135,.52,7,1,true);torso.scale(1,1,.62);torso.translate(0,1.12,0);parts.push(paint(torso,'#ffffff',1));
-  const shoulders=new T.SphereGeometry(.185,7,3,0,Math.PI*2,0,Math.PI/2);shoulders.scale(1,.42,.62);shoulders.translate(0,1.38,0);parts.push(paint(shoulders,'#ffffff',1));
-  for(const s of [-1,1]){
-    const k=s*2+3;parts.push(paint(limb([s*.085,.88,0],[s*.095,.04,.01],.085,.055,5),'#ffffff',4),paint(limb([s*.2,1.37,0],[s*.25,1.13,.01],.056,.05,5),'#ffffff',1,k),paint(limb([s*.25,1.13,.01],[s*.27,.84,.05],.042,.034,5,false),'#ffffff',2,k));
-  }
-  return T.mergeGeometries(parts);
+  const cube=(x,y,z,w,h,d)=>{const g=new T.BoxGeometry(w,h,d);g.translate(x,y,z);return g;};
+  return T.mergeGeometries([paint(cube(0,1.55,0,.24,.26,.24),'#ffffff',2),paint(cube(0,1.68,-.01,.27,.12,.28),'#ffffff',3),paint(cube(0,1.14,0,.42,.56,.24),'#ffffff',1),paint(cube(0,.45,0,.34,.86,.22),'#ffffff',4),
+    ...[-1,1].flatMap(s=>[paint(cube(s*.27,1.2,0,.13,.4,.15),'#ffffff',1,s*2+3),paint(cube(s*.27,.92,.02,.11,.2,.12),'#ffffff',2,s*2+3)])]);
 }
 // People sway when idle, then jump, clap and wave as excitement goes up.
 export function crowdMaterial(uniforms){
@@ -57,12 +53,13 @@ function figure({hip,chest,head,hands,elbows,knees,feet}){
   suit.push(limb(top,head,.06,.055,8));gear.push(paint(ball(...head,.14,14,11,.95,1.06,1.08),'#eef0ec'),paint(ball(head[0],head[1]+.005,head[2]+.045,.118,12,8,1,.55,1),'#101418'));
   return {suit,gear};
 }
-const tire=(x,y,z)=>{const g=new T.TorusGeometry(.26,.105,10,22);g.scale(1,1,1.35);g.rotateY(Math.PI/2);g.translate(x,y,z);return paint(g,'#141517');},hub=(x,y,z)=>{const g=new T.CylinderGeometry(.18,.18,.2,16);g.rotateZ(Math.PI/2);g.translate(x,y,z);return paint(g,'#8f979c');};
+const tire=(x,y,z)=>{const g=new T.TorusGeometry(.27,.12,4,10);g.scale(1,1,1.35);g.rotateY(Math.PI/2);g.translate(x,y,z);return paint(g,'#141517');},hub=(x,y,z)=>{const g=new T.CylinderGeometry(.18,.18,.2,8);g.rotateZ(Math.PI/2);g.translate(x,y,z);return paint(g,'#8f979c');};
 const POSES={
   gun:{hip:[0,.42,-.08],chest:[0,.86,.08],head:[0,1.14,.15],hands:[[-.05,.45,.5],[.07,.47,.46]],elbows:[[-.27,.62,.27],[.27,.62,.25]],knees:[[-.15,.09,.2],[.17,.5,.3]],feet:[[-.14,0,-.25],[.17,0,.3]]},
   carry:{hip:[0,.86,0],chest:[0,1.3,.02],head:[0,1.6,.05],hands:[[-.22,.86,.36],[.22,.86,.36]],elbows:[[-.3,1.05,.12],[.3,1.05,.12]],knees:[[-.12,.47,.08],[.13,.45,.02]],feet:[[-.13,0,.02],[.14,0,-.08]]},
   jack:{hip:[0,.76,-.12],chest:[0,1.13,.12],head:[0,1.4,.23],hands:[[-.1,.85,.48],[.1,.85,.48]],elbows:[[-.26,.92,.25],[.26,.92,.25]],knees:[[-.15,.45,.1],[.16,.4,-.05]],feet:[[-.16,0,.05],[.17,0,-.25]]}
 };
+Object.assign(POSES,{lollipop:{hip:[0,.88,0],chest:[0,1.32,0],head:[0,1.62,.03],hands:[[-.05,1.25,.42],[.12,1.1,.38]],elbows:[[-.27,1.1,.2],[.28,1.05,.16]],knees:[[-.13,.46,.03],[.13,.46,.03]],feet:[[-.15,0,0],[.15,0,.03]]}});
 const CHEER=[
   {hip:[0,.9,0],chest:[0,1.33,.01],head:[0,1.63,.04],hands:[[-.42,1.95,.05],[.42,1.95,.05]],elbows:[[-.34,1.62,.02],[.34,1.62,.02]],knees:[[-.13,.48,.05],[.13,.48,.05]],feet:[[-.15,0,0],[.15,0,0]]},
   {hip:[0,.9,0],chest:[0,1.33,.01],head:[0,1.63,.04],hands:[[-.3,.98,.12],[.36,1.98,.08]],elbows:[[-.36,1.14,-.06],[.3,1.62,.03]],knees:[[-.12,.48,.04],[.14,.47,.06]],feet:[[-.13,0,0],[.17,0,.05]]},
@@ -75,7 +72,7 @@ export function createPodium(drivers){
   const people=drivers.slice(0,3).map((d,i)=>{
     const [x,h]=steps[i],block=use(new T.BoxGeometry(1.7,h,1.5),new T.MeshStandardMaterial({color:'#e9ecea',roughness:.5}));block.position.set(x,h/2,0);group.add(block);
     const strip=use(new T.BoxGeometry(1.72,.1,1.52),new T.MeshStandardMaterial({color:['#e8b923','#b9c2c8','#b8733a'][i],roughness:.3,metalness:.6}));strip.position.set(x,h-.05,0);group.add(strip);
-    const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#e9ecea';g.fillRect(0,0,128,128);g.fillStyle='#14181a';g.font='italic 800 110px "Barlow Condensed",Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(i+1,60,70);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;own.push(map);
+    const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#e9ecea';g.fillRect(0,0,128,128);g.fillStyle='#14181a';g.font='130px "Jersey 10",Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(i+1,60,70);const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.magFilter=T.NearestFilter;own.push(map);
     const label=use(new T.PlaneGeometry(.62,.42),new T.MeshStandardMaterial({map,roughness:.5}),false);label.position.set(x,h*.45,.752);group.add(label);
     const {suit,gear}=figure(CHEER[i]),man=new T.Group();man.add(use(T.mergeGeometries(suit.map(g=>paint(g,'#ffffff'))),new T.MeshStandardMaterial({color:d.color,roughness:.8})),use(T.mergeGeometries(gear),new T.MeshStandardMaterial({vertexColors:true,roughness:.4})));man.position.set(x,h,0);group.add(man);return {man,h};
   });
@@ -91,19 +88,20 @@ function crewGeometry(){
     if(name==='gun'){gear.push(paint(limb([0,.44,.4],[0,.42,.68],.05,.035,10,false),'#d3372c'),paint(limb([0,.44,.44],[.02,.3,.4],.022,.022,8,false),'#17191b'));}
     if(name==='carry')gear.push(tire(0,.72,.42),hub(0,.72,.42));
     if(name==='jack')gear.push(paint(limb([0,.86,.48],[0,.12,.95],.02,.02,8,false),'#c7ced1'),paint(limb([-.14,.86,.48],[.14,.86,.48],.018,.018,8,false),'#17191b'),paint(new T.BoxGeometry(.34,.08,.3).translate(0,.1,1.02),'#d3372c'));
+    if(name==='lollipop')gear.push(paint(limb([.03,1.05,.4],[-.02,1.95,.62],.025,.025,5,false),'#e8edf0'),paint(new T.CylinderGeometry(.24,.24,.05,8).rotateX(1.3).translate(-.03,2.1,.66),'#e23d3d'));
     crewParts[name]={suit:T.mergeGeometries(suit.map(g=>paint(g,'#ffffff'))),gear:T.mergeGeometries(gear)};
   }return crewParts;
 }
 const DUSK=new T.Color('#20262a');
-const STATIONS=[...[[1,1.72],[-1,1.72],[1,-1.62],[-1,-1.62]].flatMap(([s,z])=>[{pose:'gun',x:s*1.52,z,face:-s},{pose:'carry',x:s*1.62,z:z+(z>0?.72:-.72),face:-s}]),{pose:'jack',x:0,z:3.95,yaw:Math.PI},{pose:'jack',x:0,z:-3.55,yaw:0}];
+const STATIONS=[{pose:'lollipop',x:1.5,z:2.9,yaw:-2.6},...[[1,1.72],[-1,1.72],[1,-1.62],[-1,-1.62]].flatMap(([s,z])=>[{pose:'gun',x:s*1.52,z,face:-s},{pose:'carry',x:s*1.62,z:z+(z>0?.72:-.72),face:-s}]),{pose:'jack',x:0,z:3.95,yaw:Math.PI},{pose:'jack',x:0,z:-3.55,yaw:0}];
 export function createCrew(color){
   const parts=crewGeometry(),group=new T.Group(),suit=new T.MeshStandardMaterial({color,roughness:.85}),gear=new T.MeshStandardMaterial({vertexColors:true,roughness:.6});
   const people=STATIONS.map(at=>{const g=new T.Group();for(const [k,m] of [['suit',suit],['gear',gear]]){const mesh=new T.Mesh(parts[at.pose][k],m);mesh.castShadow=mesh.receiveShadow=true;g.add(mesh);}g.rotation.y=at.yaw??at.face*Math.PI/2;group.add(g);return {g,at};});
   return {group,
-    // left counts down from about 5.2 seconds: step in, change wheels, step away.
-    pose(left,time,team){if(team)suit.color.set(team).lerp(DUSK,.35);const inn=clamp((5.2-left)*2.6,0,1),out=clamp((.55-left)*2.2,0,1),away=(1-inn)+out;
-      people.forEach(({g,at},i)=>{const side=Math.sign(at.x),fit=at.pose==='carry'?clamp(1-Math.abs(left-2.4)*1.6,0,1):0,work=at.pose==='gun'?Math.sin(time*38+i)*.008*(1-away):0;
-        g.position.set(at.x+side*away*1.3-side*fit*.35+work,at.pose==='jack'?0:Math.abs(Math.sin(time*9+i))*.04*away,at.z+(at.x?0:Math.sign(at.z)*away*1.1)-(at.pose==='carry'?Math.sign(at.z)*fit*.5:0));
+    // time in the box and time left: step in, change wheels, step away. Outside the box the crew waits.
+    pose(inside,left,time,team){if(team)suit.color.set(team).lerp(DUSK,.2);const inn=clamp(inside*4.5,0,1),out=clamp((.4-left)*3,0,1),away=(1-inn)+out;
+      people.forEach(({g,at},i)=>{const side=Math.sign(at.x),fit=at.pose==='carry'?inside>0?clamp(1-Math.abs(inside-.9)*1.5,0,1):0:0,work=at.pose==='gun'?Math.sin(time*38+i)*.008*(1-away):0;
+        g.position.set(at.x+(at.pose==='lollipop'?0:side*away*.75)-side*fit*.35+work,at.pose==='jack'?0:Math.abs(Math.sin(time*9+i))*.04*away,at.z+(at.x?0:Math.sign(at.z)*away*1.1)-(at.pose==='carry'?Math.sign(at.z)*fit*.5:0));
         g.rotation.x=at.pose==='jack'?.08*(1-away):0;});},
     dispose(){suit.dispose();gear.dispose();}};
 }

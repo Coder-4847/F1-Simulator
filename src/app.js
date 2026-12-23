@@ -4,14 +4,18 @@ import {splitMarkup,drawSplit,updateSplitHUD,splitPause,splitResults} from './sp
 import {damageDiagram} from './handling.js';
 import {TEAMS,TIRES,WEATHER,PRESETS,PHYSICS_VERSION,defaultState,makeTrack,buildTrack,formatTime,scoreSeason,clamp} from './core.js';
 import {drawGarage,drawMap,drawRace} from './render.js';
-import {CAMERAS,nextCamera,onboard} from './cameras.js';
-import {QUALITY} from './quality.js';
+import {CAMERAS,nextCamera,onboard,validCamera} from './cameras.js';
+import {QUALITY,PIXELS} from './quality.js';
+import {tapPit} from './pit-lane.js';
+import {canRewind,startRewind} from './rewind.js';
+import {createRadio,stepRadio} from './radio.js';
+import {lapDelta,sectorTimes} from './timing.js';
 import {setViewSettings} from './scene.js';
 import {carMesh,carFiles} from './car-model.js';
 import {createRace,stepRace,message,standings,recover,requestPit} from './race.js';
 import {icon,esc,opts,field,select,range,checkbox,capital,toast} from './ui.js';
 import {keys,touch,isTouch,clearInput,pollGamepads,bindTouch} from './input.js';
-import {configureAudio,blockAudio,unlockAudio,raceAudio,stopRace,sound,engineNote} from './audio.js';
+import {configureAudio,blockAudio,unlockAudio,raceAudio,stopRace,playMusic,sound,engineNote} from './audio.js';
 import {platform,onPlatformChange,initPlatform,loadingDone,gameplay,happyTime,showAd,readSave,writeSave} from './platform.js';
 import {PATTERNS,FINISHES,UNLOCKS,levelOf,raceReward,grant,dayKey,dailyChallenge,completeDaily} from './progress.js';
 import {createCoach,coachText} from './coach.js';
@@ -21,40 +25,50 @@ const storageKey=new URLSearchParams(location.search).has('test')?'apex-formula-
 onPlatformChange(p=>{blockAudio(p.muted||p.adPlaying);if(p.adPlaying&&race&&!race.paused&&!race.finished)pause();});
 await initPlatform();
 // Liveries and signs are painted with these fonts, so wait briefly for them.
-await Promise.race([Promise.all(['italic 800 40px "Barlow Condensed"','600 20px "Barlow Condensed"','500 14px "DM Sans"'].map(f=>document.fonts.load(f))).catch(()=>{}),new Promise(done=>setTimeout(done,2500))]);
+await Promise.race([Promise.all(['20px "Jersey 10"','500 20px "Pixelify Sans"','700 40px "Pixelify Sans"'].map(f=>document.fonts.load(f))).catch(()=>{}),new Promise(done=>setTimeout(done,2500))]);
 
 let state=defaultState();try{const saved=JSON.parse(readSave(storageKey));if(saved?.version===1&&saved.tracks?.length)state={...state,...saved,physics:saved.physics};}catch{}
 // Times set under older physics are not comparable, so they are cleared once. Preset layouts follow the game.
 function migrate(){
-  const base=defaultState();if(state.physics!==PHYSICS_VERSION){state.records={};state.physics=PHYSICS_VERSION;}
+  const base=defaultState(),older=state.physics!==PHYSICS_VERSION;if(older){state.records={};state.physics=PHYSICS_VERSION;}
   for(const k of ['view','audio','profile','race'])state[k]={...base[k],...state[k]};
   state.profile.daily={...base.profile.daily,...state.profile.daily};for(const k of ['xp','races','wins','podiums'])state.profile[k]=Math.max(0,Math.floor(Number(state.profile[k])||0));
   state.tracks=state.tracks.map(t=>{const preset=PRESETS.find(p=>p.id===t.id);return preset&&t.points.every(p=>p.length===2)&&JSON.stringify(t.points)===JSON.stringify(preset.points.map(p=>p.slice(0,2)))?{...t,points:structuredClone(preset.points)}:cleanTrack(t);});
-  setViewSettings(state.view);configureAudio(state.audio);
+  // Preset layouts can gain points in an update, and new presets join older saves.
+  if(older)state.tracks=state.tracks.map(t=>{const preset=PRESETS.find(p=>p.id===t.id);return preset&&t.points.every(p=>preset.points.some(q=>q[0]===p[0]&&q[1]===p[1]))?{...t,points:structuredClone(preset.points)}:t;});
+  for(const [i,p] of PRESETS.entries())if(older&&!state.tracks.some(t=>t.id===p.id))state.tracks.splice(i,0,structuredClone(p));
+  if(older&&state.car.primary==='#d8ff36'&&state.car.secondary==='#222b25')Object.assign(state.car,{primary:base.car.primary,secondary:base.car.secondary,accent:base.car.accent,rim:base.car.rim});
+  state.view.camera=validCamera(state.view.camera);setViewSettings(state.view);configureAudio(state.audio);
 }
 migrate();
-let page='dashboard',mode='race',race=null,frame=0,lastFrame=0,garageRotation=-.68,garageId=0,seasonRound=null,coach=null,replay=null;
+let page='dashboard',mode='race',race=null,frame=0,lastFrame=0,garageRotation=-.68,garageId=0,seasonRound=null,coach=null,replay=null,radio=null,demo=null,bestSectors=[];
 const trackOptions=()=>state.tracks.map(t=>({value:t.id,label:t.name}));
 const selectedTrack=()=>state.tracks.find(t=>t.id===state.selectedTrack)||state.tracks[0];
 function save(){if(!writeSave(storageKey,JSON.stringify(state)))toast('Storage is full. Export your data to keep a backup.');}
 function heading(title,subtitle,actions=''){return `<div class="page-heading"><div><h1>${title}</h1><p>${subtitle}</p></div><div class="heading-actions">${actions}</div></div>`;}
-const NAV=[['dashboard','home','Play'],['garage','car','Garage'],['tracks','track','Track studio'],['season','cup','Championship'],['records','clock','Records'],['settings','gear','Settings']];
+const NAV=[['dashboard','home','Play'],['garage','car','Garage'],['tracks','track','Track builder'],['season','cup','Championship'],['records','clock','Records'],['settings','gear','Settings']];
 const soundButton=()=>`<button class="icon-button" data-action="mute" aria-label="${state.audio.muted?'Turn sound on':'Turn sound off'}" title="Sound (M)">${icon(state.audio.muted?'mute':'sound')}</button>`;
 function levelChip(){const l=levelOf(state.profile.xp);return `<div class="level-chip" title="${l.into} of ${l.need} XP to the next level"><b>${l.level}</b><span><small>LEVEL</small><i><u style="width:${l.into/l.need*100}%"></u></i></span></div>`;}
 function layout(content,kind=''){root.innerHTML=`<div class="shell ${kind}"><header class="topbar"><button class="brand" data-nav="dashboard" aria-label="APEX Formula home"><span class="brand-mark"><i></i><i></i><i></i></span>APEX</button><nav class="nav" aria-label="Main navigation">${NAV.map(([id,ic,name])=>`<button data-nav="${id}" class="${page===id?'active':''}" ${page===id?'aria-current="page"':''}>${icon(ic)}<span>${name}</span></button>`).join('')}</nav>${levelChip()}${soundButton()}</header><main class="content">${content}</main></div>`;}
-function go(next){cancelAnimationFrame(frame);race=null;clearInput();stopRace();gameplay(false);page=next;render();window.scrollTo(0,0);}
+function go(next){cancelAnimationFrame(frame);race=demo=null;clearInput();stopRace();gameplay(false);page=next;playMusic('menu');render();window.scrollTo(0,0);}
 function render(){({dashboard,tracks:tracksPage,garage:garagePage,setup:setupPage,season:seasonPage,records:recordsPage,settings:settingsPage})[page]();}
 
 function dashboard(){
   const t=selectedTrack(),daily=dailyChallenge(),done=state.profile.daily.last===daily.day,rookie=!state.profile.races,wet=WEATHER.indexOf(state.race.weather)>1;
-  layout(`<section class="hero"><canvas id="hero-car" aria-label="Your car"></canvas><div class="hero-copy"><h1>APEX<br>FORMULA</h1><p>${rookie?'Ten cars. Two laps. Lights out.':`${esc(t.name)}, ${state.race.weather.toLowerCase()}, ${state.race.laps} ${state.race.laps===1?'lap':'laps'}`}</p><button class="play" data-action="quick-race">${rookie?'Play':'Race'}</button>${rookie?'':`<button class="link" data-mode="race">Change circuit and settings</button>`}</div></section>
+  layout(`<section class="hero"><canvas id="hero-race" aria-label="A race in progress"></canvas><div class="hero-copy"><h1>APEX<br>FORMULA</h1><p>${rookie?'Ten cars. Two laps. Lights out!':`${esc(t.name)}, ${state.race.weather.toLowerCase()}, ${state.race.laps} ${state.race.laps===1?'lap':'laps'}`}</p><button class="play" data-action="quick-race">${rookie?'Play':'Race'}</button>${rookie?'':`<button class="link" data-mode="race">Change circuit and settings</button>`}</div></section>
   <section class="modes" aria-label="Game modes"><button class="mode daily ${done?'done':''}" data-action="daily"><span class="mode-icon">${icon(done?'cup':'star')}</span><span><b>Daily challenge</b><small>${done?`Done. ${state.profile.daily.streak}-day streak.`:`${daily.goal}, ${daily.weather.toLowerCase()}. +150 XP`}</small></span></button>
   <button class="mode" data-mode="race"><span class="mode-icon">${icon('flag')}</span><span><b>Grand Prix</b><small>Nine rivals or two players</small></span></button><button class="mode" data-mode="ghost"><span class="mode-icon">${icon('ghost')}</span><span><b>Time trial</b><small>Beat your own ghost</small></span></button><button class="mode" data-mode="test"><span class="mode-icon">${icon('wrench')}</span><span><b>Practice</b><small>Empty track, no limits</small></span></button></section>`,'home');
-  drawGarage(document.querySelector('#hero-car'),state.car,-.64);
+  startDemo(t);
+}
+// The title screen shows a live race between computer drivers, with your car in it.
+function startDemo(t){
+  cancelAnimationFrame(frame);const canvas=document.querySelector('#hero-race'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  demo=createRace({...state,race:{...state.race,weather:state.race.weather,laps:3,damage:false,splitScreen:'solo'}},buildTrack(t),'race',null,true);for(let i=0;i<40;i++)stepRace(demo,new Set(),.05);
+  let last=performance.now();const draw=now=>{if(!demo||!canvas.isConnected)return;const dt=Math.min(.1,(now-last)/1000);last=now;try{for(let left=dt;left>1e-6;left-=.05)stepRace(demo,new Set(),Math.min(left,.05));drawRace(canvas,demo,dt||1/60);}catch(error){console.warn('Title race unavailable',error);demo=null;return;}if(!still)frame=requestAnimationFrame(draw);};draw(last);
 }
 function tracksPage(){
   if(!studio.editor)editTrack(selectedTrack());
-  layout(heading('Track studio','Draw it, shape the hills, dress it up, then drive it.','<button data-action="new-track">New circuit</button>')+studioMarkup(state.tracks),'wide');bindStudio({toast,rerender:tracksPage});
+  layout(heading('Track builder','Draw it, shape the hills, dress it up, then drive it.','<button data-action="new-track">New circuit</button>')+studioMarkup(state.tracks),'wide');bindStudio({toast,rerender:tracksPage});
 }
 function saveTrack(){
   const editor=studio.editor;if(!editor.name.trim()){toast('Give your circuit a name.');return false;}const error=validateTrack(editor.points,editor.width);if(error){toast(error);return false;}
@@ -89,11 +103,11 @@ function setupPage(){
 }
 const bestTire=weather=>weather==='Heavy rain'?'wet':weather==='Light rain'?'intermediate':null;
 function tireAdvice(){const best=bestTire(state.race.weather),t=state.race.tire,slick=['soft','medium','hard'].includes(t);if(best?t!==best:!slick)return `<p class="hint warn">${best?`${capital(best)} tires suit ${state.race.weather.toLowerCase()}. ${capital(t)} tires will be much slower.`:`${capital(t)} tires are slow on a dry track.`} <button class="link" data-tire="${best||'medium'}">Switch to ${best||'medium'}</button></p>`;return '';}
-const viewFields=()=>`<div class="inline-fields">${select('Camera','view-camera',CAMERAS.map(([value,label])=>({value,label})),state.view.camera)}${select('Graphics','view-quality',QUALITY.map(([value,label])=>({value,label})),state.view.quality)}</div>`;
-function bindView(){for(const key of ['camera','quality'])document.querySelector('#view-'+key).onchange=e=>{state.view[key]=e.target.value;save();};}
-const optionFields=()=>`${viewFields()}<div class="field"><label for="audio-volume">Volume<output>${Math.round(state.audio.volume*100)}%</output></label><input id="audio-volume" type="range" min="0" max="100" value="${Math.round(state.audio.volume*100)}"></div>${checkbox('Racing line arrows','view-line',state.view.line!==false)}${checkbox('Accelerate automatically','view-autoGas',state.view.autoGas)}${checkbox('Grid flyover before a race','view-intro',state.view.intro)}`;
-function bindOptions(){bindView();document.querySelector('#audio-volume').oninput=e=>{state.audio.volume=e.target.value/100;state.audio.muted=false;e.target.closest('.field').querySelector('output').textContent=e.target.value+'%';configureAudio(state.audio);save();};for(const key of ['line','autoGas','intro'])document.querySelector('#view-'+key).onchange=e=>{state.view[key]=e.target.checked;if(race)race.autoGas=state.view.autoGas;save();};}
-const CONTROLS=[['Accelerate','W or ↑','Right trigger'],['Brake, then reverse','S or ↓','Left trigger'],['Steer','A D or ← →','Left stick'],['Camera','C','Y'],['Look back (hold)','Q','Bumper'],['Request a pit stop','B','B'],['Back to the track (+5 s)','R','View'],['Pause','Esc','Menu'],['Sound','M','']];
+const viewFields=()=>`<div class="inline-fields">${select('Camera','view-camera',CAMERAS.map(([value,label])=>({value,label})),state.view.camera)}${select('Pixels','view-pixels',PIXELS.map(([value,label])=>({value,label})),state.view.pixels)}</div>${select('Detail','view-quality',QUALITY.map(([value,label])=>({value,label})),state.view.quality)}`;
+function bindView(){for(const key of ['camera','quality','pixels'])document.querySelector('#view-'+key).onchange=e=>{state.view[key]=e.target.value;save();};}
+const optionFields=()=>`${viewFields()}<div class="field"><label for="audio-volume">Volume<output>${Math.round(state.audio.volume*100)}%</output></label><input id="audio-volume" type="range" min="0" max="100" value="${Math.round(state.audio.volume*100)}"></div><div class="field"><label for="audio-music">Music<output>${Math.round(state.audio.music*100)}%</output></label><input id="audio-music" type="range" min="0" max="100" value="${Math.round(state.audio.music*100)}"></div>${checkbox('Racing line arrows','view-line',state.view.line!==false)}${checkbox('Accelerate automatically','view-autoGas',state.view.autoGas)}${checkbox('Grid flyover before a race','view-intro',state.view.intro)}`;
+function bindOptions(){bindView();for(const key of ['volume','music'])document.querySelector('#audio-'+key).oninput=e=>{state.audio[key]=e.target.value/100;state.audio.muted=false;e.target.closest('.field').querySelector('output').textContent=e.target.value+'%';configureAudio(state.audio);save();};for(const key of ['line','autoGas','intro'])document.querySelector('#view-'+key).onchange=e=>{state.view[key]=e.target.checked;if(race)race.autoGas=state.view.autoGas;save();};}
+const CONTROLS=[['Accelerate','W or ↑','Right trigger'],['Brake, then reverse','S or ↓','Left trigger'],['Steer','A D or ← →','Left stick'],['Camera','C','Y'],['Boost (hold)','Shift or E','Right bumper'],['Rewind','F','D-pad up'],['Look back (hold)','Q','Left bumper'],['Request a pit stop','B','B'],['Back to the track (+5 s)','R','View'],['Pause','Esc','Menu'],['Sound','M','']];
 const controlTable=()=>`<table class="table controls"><thead><tr><th>Control</th><th>Keyboard</th><th>Gamepad</th></tr></thead><tbody>${CONTROLS.map(c=>`<tr>${c.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 function settingsPage(){layout(heading('Settings','')+`<div class="grid2"><section class="panel"><h2>Game</h2>${optionFields()}<button data-action="replay-coach">Show the driving lesson again</button></section><section class="panel"><h2>Controls</h2>${controlTable()}</section></div>`,'wide');bindOptions();}
 
@@ -111,18 +125,21 @@ const ROOKIE={laps:2,weather:'Clear',tire:'medium',fuel:20,difficulty:22,damage:
 // options: {round, config, daily, rookie}. Kept so "Race again" repeats exactly the same event.
 function startRace(options={}){
   cancelAnimationFrame(frame);unlockAudio();stopRace();const {round=null,config={},daily=null,rookie=false}=options,id=round?.track||(rookie?'verdant':state.selectedTrack),t=(daily||rookie?PRESETS.find(t=>t.id===id):null)||state.tracks.find(t=>t.id===id)||(round&&!daily?null:selectedTrack());if(!t){toast('Choose an available circuit.');return;}
-  replay=options;const settings={...state.race,...config};if(seasonRound!==null||daily)settings.splitScreen='solo';
+  demo=null;playMusic('race');replay=options;const settings={...state.race,...config};if(seasonRound!==null||daily)settings.splitScreen='solo';
   race=createRace({...state,race:settings},buildTrack(t),mode,round);race.autoGas=state.view.autoGas;race.daily=daily;clearInput();page='racing';lastFrame=performance.now();hudTick=1;
   if(race.splitScreen){root.innerHTML=splitMarkup(race);frame=requestAnimationFrame(loop);return;}
-  coach=state.profile.coached?null:createCoach();race.introLength=4.8;race.intro=state.view.intro&&mode==='race'&&!rookie?race.introLength:0;
+  radio=createRadio();bestSectors=sectorTimes(state.records[t.id]?.ghost?.samples,race.track.length);coach=state.profile.coached?null:createCoach();race.introLength=4.8;race.intro=state.view.intro&&mode==='race'&&!rookie?race.introLength:0;
   root.innerHTML=`<div class="race-screen ${isTouch()?'touch':''}" id="race-screen-root"><canvas id="race-canvas" aria-label="Race view"></canvas>
   <div class="hud"><div class="hud-left"><div class="hud-box place"><strong id="hud-place"></strong><div><span id="hud-lap"></span><small class="weather-badge">${esc(race.weather)}</small></div></div><div class="hud-box leaderboard" id="leaderboard"></div></div>
-  <div class="hud-box timing"><strong id="hud-time">0:00.000</strong><div><span>Best <b id="hud-best"></b></span><span>Last <b id="hud-last"></b></span></div></div>
+  <div class="hud-box timing"><strong id="hud-time">0:00.000</strong><div><span>Best <b id="hud-best"></b></span><span>Last <b id="hud-last"></b></span></div><div class="sectors"><i></i><i></i><i></i><b id="hud-delta"></b></div></div>
   <div class="hud-right"><div class="hud-buttons"><button class="icon-button" data-action="camera" aria-label="Change camera" title="Camera (C)">${icon('car')}</button>${soundButton()}<button class="icon-button" data-action="pause" aria-label="Pause" title="Pause (Esc)">${icon('pause')}</button></div><div class="hud-box map-box"><canvas id="minimap" class="minimap" aria-label="Circuit map"></canvas></div></div>
   <div class="hud-box status"><div id="damage-diagram" class="damage-diagram"></div><div class="status-lines"><div><span id="tire-label"></span><b id="wear-label"></b></div><div class="bar"><i id="wear-bar"></i></div><div><span>Fuel</span><b id="hud-fuel"></b></div><div><span id="hud-pit"></span></div><small id="hud-surface">asphalt</small></div></div>
-  <div class="hud-box speedometer"><div class="rpm">${'<i></i>'.repeat(15)}</div><div class="speed-row"><div class="gear" id="hud-gear">N</div><div><div class="speed" id="hud-speed">0</div><small>km/h</small></div></div></div></div>
+  <div class="hud-box speedometer"><div class="rpm">${'<i></i>'.repeat(15)}</div><div class="speed-row"><div class="gear" id="hud-gear">N</div><div><div class="speed" id="hud-speed">0</div><small>km/h</small></div></div><div class="boost"><span>BOOST</span><i><u id="boost-bar"></u></i></div></div>
+  <button class="hud-box rewind" id="rewind" data-action="rewind" title="Rewind (F)">${icon('film')}<b>Rewind</b><span id="rewind-left"></span></button>
+  <div class="hud-box radio" id="radio" hidden>${icon('radio')}<div><b>RADIO</b><p></p></div></div></div>
+  <div class="pit-game" id="pit-game" hidden><b></b><div class="pit-meter"><i class="ok"></i><i class="best"></i><u></u></div></div>
   <div class="race-message" id="race-message" role="status"></div><div class="coach" id="coach" hidden></div><div class="countdown" id="countdown"></div><button class="skip" id="skip" data-action="skip-intro" ${race.intro>0?'':'hidden'}>Skip</button>
-  <div class="touch-controls"><div id="touch-steer" class="touch-steer" aria-label="Drag to steer"><i id="touch-knob"></i></div><div class="touch-small"><button data-action="recover">RESET</button><button data-action="touch-pit">PIT</button><button data-action="camera">CAM</button></div><div class="touch-pedals"><button id="touch-brake">BRAKE</button><button id="touch-gas">GAS</button></div></div><p class="rotate-hint">Turn your phone sideways for a better view.</p><div id="race-overlay"></div></div>`;
+  <div class="touch-controls"><div id="touch-steer" class="touch-steer" aria-label="Drag to steer"><i id="touch-knob"></i></div><div class="touch-small"><button data-action="recover">RESET</button><button data-action="touch-pit">PIT</button><button data-action="camera">CAM</button></div><div class="touch-extra"><button id="touch-boost">BOOST</button><button data-action="rewind">REWIND</button></div><div class="touch-pedals"><button id="touch-brake">BRAKE</button><button id="touch-gas">GAS</button></div></div><p class="rotate-hint">Turn your phone sideways for a better view.</p><div id="race-overlay"></div></div>`;
   bindTouch(root);document.querySelector('#race-canvas').addEventListener('pointerdown',e=>{if(race?.intro>0)skipIntro();if(e.pointerType==='touch')useTouch();});frame=requestAnimationFrame(loop);
 }
 function useTouch(){touch.used=true;document.querySelector('#race-screen-root')?.classList.add('touch');}
@@ -139,13 +156,24 @@ function loop(now){
   // Slow devices take several simulation steps per frame instead of running in slow motion.
   else for(let left=dt;left>1e-6;left-=.05)stepRace(race,keys,Math.min(left,.05),onLap);
   if(race.splitScreen)drawSplit(race,dt);else drawRace(document.querySelector('#race-canvas'),race,dt);
+  pitGame();radioStep(dt);
   raceAudio(race,dt,onboard(state.view.camera)&&!race.splitScreen);gameplay(!race.paused&&!race.finished&&!(race.intro>0));
-  hudTick+=dt;if(hudTick>.08){updateHUD(hudTick);hudTick=0;}
+  playMusic(race.paused||race.finished?'menu':'race');hudTick+=dt;if(hudTick>.08){updateHUD(hudTick);hudTick=0;}
   if(race.finished&&!race.resultsShown){race.resultsShown=true;showResults();}frame=requestAnimationFrame(loop);
 }
+let pitResult='';
+function pitGame(){
+  const p=race.cars[0].pit,el=document.querySelector('#pit-game');if(!el)return;const on=p&&(p.phase==='box'||p.phase==='entry'&&p.line+45-race.cars[0].distance<220);el.hidden=!on||race.paused;if(!on){pitResult='';return;}
+  const box=p.phase==='box',touching=document.querySelector('#race-screen-root').classList.contains('touch'),text=!box?'Pit limiter on. Get ready.':p.result?{perfect:'PERFECT STOP!',good:'Good stop',slow:'Slow stop'}[p.result]:p.ready?`Hit ${touching?'GAS':'W or Space'} in the green!`:'Let go of the gas...';
+  el.className='pit-game '+(p.result||'');const label=el.querySelector('b');if(label.textContent!==text)label.textContent=text;el.querySelector('u').style.left=p.marker*100+'%';if(p.result&&p.result!==pitResult){pitResult=p.result;sound(p.result);}
+}
+function radioStep(dt){
+  if(!radio||race.splitScreen||!document.querySelector('#radio'))return;stepRadio(radio,race,dt);const el=document.querySelector('#radio');el.hidden=!radio.text||race.intro>0;if(radio.fresh){radio.fresh=false;el.querySelector('p').textContent=radio.text;sound('radio');}
+}
+function rewind(){if(race&&startRewind(race))sound('rewind');}
 function padButton(name,player){
   if(race.intro>0){skipIntro();return;}if(name==='pause'){pause();return;}if(race.paused||race.finished)return;
-  if(name==='camera')cycleCamera(player);if(name==='pit')requestPit(race,player);if(name==='recover')recover(race,player);
+  if(name==='camera')cycleCamera(player);if(name==='pit')requestPit(race,player);if(name==='rewind')rewind();if(name==='recover')recover(race,player);
 }
 function cycleCamera(id=0){
   if(race.splitScreen){const canvas=document.querySelector('#split-canvas-'+id);canvas.dataset.camera=nextCamera(canvas.dataset.camera||state.view.camera);return;}
@@ -158,10 +186,12 @@ function updateHUD(dt=0){
   at('#hud-place').innerHTML=racing?`${place+1}<small>/${race.cars.length}</small>`:icon(mode==='ghost'?'ghost':'wrench');text('#hud-lap',racing?`Lap ${Math.min(race.lap,race.config.laps)}/${race.config.laps}`:`Lap ${race.lap}`);
   text('#hud-time',formatTime(Math.max(.001,race.lapTime)));text('#hud-best',formatTime(state.records[race.track.id]?.time));text('#hud-last',formatTime(race.lastLap));
   text('#hud-speed',Math.round(Math.abs(p.speed)*3.6));const note=engineNote(p.speed);text('#hud-gear',p.speed<-.05?'R':p.speed<1?'N':note.gear);document.querySelectorAll('.rpm i').forEach((el,i)=>el.className=p.speed>1&&i/15<(note.revs-.5)*2?'on':'');
-  const stop=race.pitPlan.find(s=>s.lap>=race.lap&&!p.pitted.includes(s.lap));text('#hud-fuel',p.fuel.toFixed(1)+' kg');text('#hud-pit',p.pitTime>0?`Pit ${p.pitTime.toFixed(1)} s`:race.pitRequested?'Pit requested':stop?`Pit on lap ${stop.lap}`:'');text('#hud-surface',p.surface||'asphalt');
-  text('#tire-label',p.tire.toUpperCase());at('#tire-label').style.color=TIRES[p.tire].color;text('#wear-label',Math.round(100-p.wear)+'%');at('#wear-bar').style.width=(100-p.wear)+'%';at('#wear-bar').style.background=p.wear>65?'#ff6a4d':p.wear>40?'#ffc24d':'';at('#damage-diagram').innerHTML=damageDiagram(p);
-  at('#leaderboard').innerHTML=order.map((c,i)=>`<div class="leader-row ${c.id===0?'you':''} ${i===0||Math.abs(i-place)<2?'near':''}"><span>${i+1}</span><i style="background:${c.color}"></i><span>${c.name}</span><small>${c.retired?'Out':c.pitTime>0?'Pit':c.finished?'Done':i===0?'':'+'+((order[0].distance-c.distance)/Math.max(15,c.speed)).toFixed(1)}</small></div>`).join('')+(mode==='ghost'&&race.ghost?`<p class="hint">Ghost ${formatTime(race.ghost.time)}</p>`:'');
-  text('#countdown',race.intro>0?'':race.countdown>0?Math.ceil(race.countdown):race.elapsed<.8?'GO':'');text('#race-message',race.elapsed<race.messageUntil&&!race.finished?race.message:'');
+  const stop=race.pitPlan.find(s=>s.lap>=race.lap&&!p.pitted.includes(s.lap));text('#hud-fuel',p.fuel.toFixed(1)+' kg');text('#hud-pit',p.pit?'In the pits':race.pitRequested?'Pit this lap':stop?`Pit on lap ${stop.lap}`:'');text('#hud-surface',p.surface||'asphalt');
+  at('#boost-bar').style.width=(p.boost??0)*100+'%';at('.boost').className='boost'+(p.boosting?' on':'')+(p.boost>.95?' full':'');at('#rewind').disabled=!canRewind(race);text('#rewind-left','x'+race.rewinds);at('#race-screen-root').classList.toggle('rewinding',Boolean(race.rewinding));at('#race-screen-root').classList.toggle('pitting',Boolean(p.pit));
+  const done=sectorTimes(race.samples,race.track.length);document.querySelectorAll('.sectors i').forEach((el,i)=>el.className=done[i]===undefined?'':bestSectors[i]===undefined||done[i]<bestSectors[i]?'fast':'slow');const delta=lapDelta(race.samples,state.records[race.track.id]?.ghost?.samples);text('#hud-delta',delta===null?'':(delta<0?'-':'+')+Math.abs(delta).toFixed(2));at('#hud-delta').className=delta<0?'fast':'slow';
+  text('#tire-label',p.tire.toUpperCase());at('#tire-label').style.color=TIRES[p.tire].color;text('#wear-label',Math.round(100-p.wear)+'%');at('#wear-bar').style.width=(100-p.wear)+'%';at('#wear-bar').style.background=p.wear>65?'#ff5a4d':p.wear>40?'#ffc72e':'';at('#damage-diagram').innerHTML=damageDiagram(p);
+  at('#leaderboard').innerHTML=order.map((c,i)=>`<div class="leader-row ${c.id===0?'you':''} ${i===0||Math.abs(i-place)<2?'near':''}"><span>${i+1}</span><i style="background:${c.color}"></i><span>${c.name}</span><small>${c.retired?'Out':c.pit?'Pit':c.finished?'Done':i===0?'':'+'+((order[0].distance-c.distance)/Math.max(15,c.speed)).toFixed(1)}</small></div>`).join('')+(mode==='ghost'&&race.ghost?`<p class="hint">Ghost ${formatTime(race.ghost.time)}</p>`:'');
+  text('#countdown',race.intro>0?'':race.rewinding?'REWIND':race.countdown>0?Math.ceil(race.countdown):race.elapsed<.8?'GO':'');text('#race-message',race.elapsed<race.messageUntil&&!race.finished?race.message:'');
   const tip=coach&&!race.finished?coachText(coach,race,touch.used||at('#race-screen-root').classList.contains('touch'),dt,()=>{state.profile.coached=true;save();}):'',el=at('#coach');el.hidden=!tip;if(tip&&el.dataset.tip!==tip){el.dataset.tip=tip;el.innerHTML=tip;}
   drawMap(at('#minimap'),race.track,{cars:race.cars});
 }
@@ -169,7 +199,7 @@ function pause(){
   if(!race||race.finished)return;if(race.paused&&platform.adPlaying)return;race.paused=!race.paused;clearInput();updateHUD();const el=document.querySelector('#race-overlay');if(!race.paused){el.innerHTML='';return;}
   if(race.splitScreen){splitPause(race,(key,value)=>{state.race[key]=value;save();});return;}
   el.innerHTML=`<div class="overlay"><div class="modal" role="dialog" aria-label="Paused"><h2>Paused</h2><div class="modal-actions"><button class="primary" data-action="pause">Resume</button><button data-action="restart">Restart</button><button data-action="end-session">End session</button></div>
-  <details class="more" open><summary>Next pit stop</summary><div class="inline-fields">${select('Tires','live-pit-tire',Object.keys(TIRES).map(k=>({value:k,label:capital(k)})),race.pitTire)}${field('Fuel (kg)','live-pit-fuel',race.pitFuel,'number','min="5" max="100"')}</div><p class="hint">You enter the pits just after the start line, from lap 2. A stop also repairs damage.</p><button data-action="request-pit">Request pit stop</button></details>
+  <details class="more" open><summary>Next pit stop</summary><div class="inline-fields">${select('Tires','live-pit-tire',Object.keys(TIRES).map(k=>({value:k,label:capital(k)})),race.pitTire)}${field('Fuel (kg)','live-pit-fuel',race.pitFuel,'number','min="5" max="100"')}</div><p class="hint">You drive in at the end of the lap. A stop also repairs damage. Hit the gas in the green zone for a faster stop.</p><button data-action="request-pit">Request pit stop</button></details>
   <details class="more"><summary>Settings</summary>${race.mode==='race'?field('Rival skill (0 to 100)','live-difficulty',race.config.difficulty,'number','min="0" max="100"'):''}${optionFields()}</details><details class="more"><summary>Controls</summary>${controlTable()}</details></div></div>`;
   bindOptions();const difficulty=document.querySelector('#live-difficulty');if(difficulty)difficulty.onchange=e=>{race.config.difficulty=clamp(Number(e.target.value)||0,0,100);if(!race.daily)state.race.difficulty=race.config.difficulty;save();};document.querySelector('#live-pit-tire').onchange=e=>race.pitTire=e.target.value;document.querySelector('#live-pit-fuel').onchange=e=>race.pitFuel=clamp(Number(e.target.value)||5,5,100);
 }
@@ -198,9 +228,9 @@ function toggleMute(){state.audio.muted=!state.audio.muted;configureAudio(state.
 const ACTIONS={
   'quick-race'(){mode='race';seasonRound=null;state.profile.races?startRace():startRace({rookie:true,config:ROOKIE});},
   daily(){const d=dailyChallenge();mode='race';seasonRound=null;startRace({round:d,daily:d,config:{difficulty:d.difficulty,damage:true,pitLap:0}});},
-  'start-race':()=>startRace(),mute:toggleMute,camera:()=>cycleCamera(),pause,'skip-intro':skipIntro,recover:()=>recover(race),'touch-pit':()=>requestPit(race,0),
+  'start-race':()=>startRace(),mute:toggleMute,camera:()=>cycleCamera(),pause,'skip-intro':skipIntro,recover:()=>recover(race),'touch-pit':()=>requestPit(race,0),rewind,
   restart(){race.finished=true;startRace(replay);},
-  'request-pit'(){if(race.splitScreen)return;race.pitRequested=true;message(race,'Pit requested. Cross the start line to enter.');if(race.paused)pause();},
+  'request-pit'(){if(race.splitScreen)return;requestPit(race,0);if(race.paused)pause();},
   'end-session'(){race.aborted=true;race.finished=true;race.resultsShown=true;showResults();},
   'race-again':()=>afterRace(()=>{seasonRound=null;startRace(replay);}),
   async 'double-xp'(){const button=document.querySelector('[data-action="double-xp"]'),xp=race.xp;button.disabled=true;if(await showAd('rewarded')){const won=grant(state.profile,xp);save();sound('unlock');button.textContent=`+${xp} XP added`;for(const u of won)toast('Unlocked: '+u.name);}else{button.disabled=false;toast('No ad is available right now.');}},
@@ -234,13 +264,13 @@ window.addEventListener('keydown',e=>{
   if(page!=='racing'||race?.finished)return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ',...(race.splitScreen?['Enter','Backspace']:[])].includes(e.key))e.preventDefault();
   if(race.intro>0&&!e.repeat&&key!=='m'&&key!=='Escape'){skipIntro();keys.add(key);return;}
   if(key==='Escape'&&!e.repeat)pause();
-  if(!e.repeat&&!race.paused){if(key==='b')requestPit(race,0);if(key==='c')cycleCamera(0);if(key==='r')recover(race);if(race.splitScreen){if(key==='l')cycleCamera(1);if(key==='p')requestPit(race,1);if(key==='Backspace')recover(race,1);}}
+  if(!e.repeat&&!race.paused){if(key==='w'||key===' '||key==='ArrowUp')tapPit(race.cars[race.splitScreen&&key==='ArrowUp'?1:0]);if(key==='b')requestPit(race,0);if(key==='c')cycleCamera(0);if(key==='f')rewind();if(key==='r')recover(race);if(race.splitScreen){if(key==='l')cycleCamera(1);if(key==='p')requestPit(race,1);if(key==='Backspace')recover(race,1);}}
   keys.add(key);
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key));
-window.addEventListener('pointerdown',unlockAudio);
+window.addEventListener('pointerdown',e=>{unlockAudio();if(e.target.id==='touch-gas'&&race&&!race.paused)tapPit(race.cars[0]);},true);
 const leave=()=>{clearInput();if(race&&!race.paused&&!race.finished)pause();};
 window.addEventListener('blur',leave);document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});
 window.addEventListener('contextmenu',e=>{if(page==='racing')e.preventDefault();});
-window.addEventListener('resize',()=>{if(page==='dashboard')drawGarage(document.querySelector('#hero-car'),state.car,-.64);if(page==='tracks')drawStudio();if(page==='garage')drawGarage(document.querySelector('#garage-preview'),currentCar(),garageRotation);if(page==='setup')drawMap(document.querySelector('#setup-map'),buildTrack(selectedTrack()));});
-render();document.querySelector('#loading')?.remove();loadingDone();
+window.addEventListener('resize',()=>{if(page==='tracks')drawStudio();if(page==='garage')drawGarage(document.querySelector('#garage-preview'),currentCar(),garageRotation);if(page==='setup')drawMap(document.querySelector('#setup-map'),buildTrack(selectedTrack()));});
+playMusic('menu');render();document.querySelector('#loading')?.remove();loadingDone();

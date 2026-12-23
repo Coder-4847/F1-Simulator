@@ -16,8 +16,8 @@ export function drawMap(canvas, track, options={}) {
   const minX=Math.min(...a.map(p=>p.x)),maxX=Math.max(...a.map(p=>p.x)),minZ=Math.min(...a.map(p=>p.z)),maxZ=Math.max(...a.map(p=>p.z));const sc=Math.min((w-35)/(maxX-minX),(h-30)/(maxZ-minZ));
   const proj=p=>({x:(p.x-(minX+maxX)/2)*sc+w/2,y:h/2-(p.z-(minZ+maxZ)/2)*sc});
   ctx.lineJoin='round';ctx.lineCap='round';
-  for(const [width,color] of [[8,'#50603b'],[4,options.color||'#c6d6a4']]){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();a.forEach((p,i)=>{const v=proj(p);i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y);});ctx.closePath();ctx.stroke();}
-  const s=proj(a[0]);ctx.fillStyle='#d8ff36';ctx.fillRect(s.x-4,s.y-4,8,8);
-  for(const c of options.cars||[]){const p=proj(atTrack(track,c.distance,c.offset));ctx.beginPath();ctx.arc(p.x,p.y,c.id===0?4:2.5,0,7);ctx.fillStyle=c.id===0?'#d8ff36':c.color||'#fff';ctx.fill();}
+  for(const [width,color] of [[8,'#0f0d22'],[4,options.color||'#ffffff']]){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();a.forEach((p,i)=>{const v=proj(p);i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y);});ctx.closePath();ctx.stroke();}
+  const s=proj(a[0]);ctx.fillStyle='#e8322f';ctx.fillRect(s.x-4,s.y-4,8,8);
+  for(const c of options.cars||[]){const p=proj(atTrack(track,c.distance,c.offset));const k=c.id===0?9:6,x=Math.round(p.x-k/2),y=Math.round(p.y-k/2);ctx.fillStyle='#0f0d22';ctx.fillRect(x-1.5,y-1.5,k+3,k+3);ctx.fillStyle=c.id===0?'#ffc72e':c.color||'#fff';ctx.fillRect(x,y,k,k);}
 }
 export function drawRace(canvas,race,dt=1/60){renderScene(canvas,race,dt);}

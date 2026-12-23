@@ -18,7 +18,7 @@ export function slipstream(r,c){
 // One car model for humans and AI. input: {steer -1..1, throttle, brake 0..1, reverse, forward}.
 export function stepCar(r,c,input,dt,impact){
   const setup=c.setup,v=Math.abs(c.speed),weather=r.weather;
-  c.surface=surfaceAt(r.track,c.offset);const surface=SURFACES[c.surface];
+  c.surface=surfaceAt(r.track,c.offset,c.distance);const surface=SURFACES[c.surface];
   c.puddle=c.surface==='asphalt'||c.surface==='curb'?puddleAt(r.track,weather,c.distance,c.offset):0;
   // Aquaplaning grows with speed; treaded tires clear most of the water.
   const treaded=c.tire==='wet'?.35:c.tire==='intermediate'?.6:1;
@@ -36,7 +36,10 @@ export function stepCar(r,c,input,dt,impact){
   const braking=direction<0?Number(input.forward&&input.throttle>0||input.brake>0&&!input.reverse):input.brake;
   // Loose ground limits cornering, but the wheels can still dig their way out.
   const traction=(surface.loose?Math.max(grip,.6):grip)*(9.5+aeroLoad(c)*.35*v*v);
-  const power=(DRAG*top**3+ROLLING*top)/Math.max(v,9);
+  // Boost: extra power from a battery that braking and slipstreaming recharge.
+  c.boosting=Boolean(input.boost)&&input.throttle>.3&&direction>0&&(c.boost??0)>(c.boosting?0:.06);
+  c.boost=clamp((c.boost??.5)+(c.boosting?-dt/4.5:dt*(v>8?.022+c.tow*.09+input.brake*.13:0)),0,1);
+  const power=(DRAG*top**3+ROLLING*top)/Math.max(v,9)*(c.boosting?1.34:1);
   const steering=Math.abs(input.steer);
   const engine=direction<0?5*(1-v/8):Math.min(traction*(1-steering*.3),power);
   const stopping=brakingLimit(c,weather,v,contact);

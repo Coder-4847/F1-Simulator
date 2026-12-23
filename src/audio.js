@@ -1,10 +1,13 @@
 import {clamp} from './core.js';
+import {Music} from './music.js';
 // All sound is synthesized with Web Audio, so there are no audio files to download or license.
-let ctx=null,master,bus,noise,rig=null,settings={muted:false,volume:.8},blocked=false;
+let ctx=null,master,bus,noise,rig=null,music=null,tune=null,quietMusic=false,settings={muted:false,volume:.8,music:.5},blocked=false;
 const param=(p,v,t=.05)=>p.setTargetAtTime(v,ctx.currentTime,t);
 const gain=(v,to)=>{const g=ctx.createGain();g.gain.value=v;g.connect(to);return g;};
 const filter=(type,f,q,to)=>{const n=ctx.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q;n.connect(to);return n;};
-function level(){if(ctx)param(master.gain,settings.muted||blocked?0:settings.volume*.9,.03);}
+function level(){if(!ctx)return;param(master.gain,settings.muted||blocked?0:settings.volume*.9,.03);param(music.out.gain,(settings.music??.5)*(tune==='race'?.62:.9)*(quietMusic?.3:1),.12);}
+// Chooses the background tune: 'menu', 'race' or null.
+export function playMusic(name,quiet=false){if(tune===name&&quiet===quietMusic)return;tune=name;quietMusic=quiet;if(ctx){music.play(name);level();}}
 export function configureAudio(next){settings={...settings,...next};level();}
 // Silences everything for ads or a muted platform without changing the player's own setting.
 export function blockAudio(on){blocked=on;level();}
@@ -14,6 +17,7 @@ export function unlockAudio(){
     try{ctx=new Context({latencyHint:'interactive'});}catch{return;}
     const limit=ctx.createDynamicsCompressor();limit.threshold.value=-14;limit.ratio.value=6;limit.connect(ctx.destination);master=gain(0,limit);bus=gain(1,master);
     noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);const d=noise.getChannelData(0);let low=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;low=low*.6+w*.4;d[i]=w*.6+low*.6;}
+    music=new Music(ctx,gain(0,master),noise);music.play(tune);
     level();
   }
   if(ctx.state==='suspended')ctx.resume().catch(()=>{});
@@ -36,6 +40,13 @@ export function sound(name){
     case'record':[523,659,784,1047].forEach((f,i)=>tone(f,.32,{type:'triangle',volume:.16,delay:i*.1}));break;
     case'unlock':[392,523,659,784,1047].forEach((f,i)=>tone(f,.45,{type:'triangle',volume:.13,delay:i*.08}));break;
     case'gun':for(let i=0;i<9;i++)tone(150+i*4,.03,{type:'sawtooth',volume:.1,delay:i*.034});break;
+    case'radio':tone(1250,.05,{type:'square',volume:.05});tone(1650,.06,{type:'square',volume:.05,delay:.06});burst(.16,{freq:2400,q:1.5,volume:.05,type:'bandpass',delay:.1});break;
+    case'perfect':[784,988,1175,1568].forEach((f,i)=>tone(f,.16,{type:'square',volume:.08,delay:i*.06}));break;
+    case'good':[659,880].forEach((f,i)=>tone(f,.16,{type:'square',volume:.08,delay:i*.08}));break;
+    case'slow':[330,247].forEach((f,i)=>tone(f,.25,{type:'square',volume:.08,delay:i*.12}));break;
+    case'sector':tone(1047,.08,{type:'square',volume:.05});break;
+    case'rewind':tone(1400,1.6,{type:'sawtooth',volume:.05,slide:.18});burst(1.7,{freq:1800,q:2,volume:.12,type:'bandpass',rate:1.8});break;
+    case'boost':burst(.7,{freq:900,q:1,volume:.3,type:'bandpass'});tone(190,.6,{type:'sawtooth',volume:.09,slide:2.6});break;
     case'horn':[311,392].forEach(f=>tone(f,.75,{type:'sawtooth',volume:.05}));break;
   }
 }
@@ -61,7 +72,7 @@ export function raceAudio(race,dt,onboard=false){
   param(r.out.gain,race.paused?0:1,.05);
   if(!race.paused){const n=Math.ceil(race.countdown);if(race.intro<=0||!race.intro){if(race.countdown>0&&n<r.count)sound('light');if(race.countdown<=0&&r.count>0&&race.elapsed<1)sound('go');r.count=race.countdown>0?n:0;}}
   // Revs chase the wheel speed; on the grid the driver holds the throttle.
-  const note=engineNote(v),want=race.countdown>0?.42+(race.throttleHeld?.28:0)+Math.sin(race.countdown*9)*.02:c.pitTime>0?.32:note.revs+(c.wheelspin||0)*.12;
+  const note=engineNote(v),want=race.countdown>0?.42+(race.throttleHeld?.28:0)+Math.sin(race.countdown*9)*.02:c.pit?.phase==='box'?.32:note.revs+(c.wheelspin||0)*.12;
   if(note.gear!==r.gear){if(note.gear>r.gear&&gas>.5)burst(.07,{freq:1500,volume:.16});r.gear=note.gear;}
   r.revs+=(want-r.revs)*(1-Math.exp(-dt*16));const hz=78+r.revs*r.revs*330;
   r.engine.set(hz,quiet*(c.finished?.05:(onboard?.2:.15)*(.55+gas*.45)),600+r.revs*1500+gas*(onboard?2600:1700),gas);
@@ -78,5 +89,6 @@ export function raceAudio(race,dt,onboard=false){
   const cheer=race.cheer||0;param(r.crowd.gain,race.paused?0:(.012+cheer*cheer*.2)*clamp(1.15-(race.standRange??200)/260,.12,1)*(race.podium?1.6:1),.25);
   if(cheer>.7&&(r.horn=(r.horn||0)-dt)<0){r.horn=2.5+Math.random()*6;if(Math.random()<.6)sound('horn');}
   if(c.thud){const k=clamp(c.thud/18,.12,1);burst(.28,{freq:320+k*500,volume:k*.9});tone(74,.22,{volume:k*.5,slide:.5});c.thud=0;}
-  if(c.pitTime>0){r.gun=(r.gun||0)-dt;if(r.gun<0){sound('gun');r.gun=1.15;}}
+  if(c.boosting&&!r.boosting)sound('boost');r.boosting=c.boosting;
+  if(c.pit?.phase==='box'&&c.pit.time<2.2){r.gun=(r.gun||0)-dt;if(r.gun<0){sound('gun');r.gun=.85;}}else r.gun=0;
 }

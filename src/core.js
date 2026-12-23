@@ -1,9 +1,9 @@
 export const TEAMS = [
-  { name: 'Vantage Racing', short: 'VAN', color: '#d8ff36', secondary: '#222b25', drivers: ['You', 'Luca Moretti'] },
-  { name: 'Corsa Rossa', short: 'COR', color: '#f05243', secondary: '#4e1319', drivers: ['Enzo Ricci', 'Mateo Cruz'] },
-  { name: 'Aether Motorsport', short: 'AET', color: '#71caff', secondary: '#1e3555', drivers: ['Noah Blake', 'Kai Tanaka'] },
-  { name: 'Orion GP', short: 'ORI', color: '#b19aff', secondary: '#352349', drivers: ['Alex Laurent', 'Oscar Berg'] },
-  { name: 'Solstice Formula', short: 'SOL', color: '#ffad4e', secondary: '#4c2919', drivers: ['Leo Fischer', 'Sam Okafor'] }
+  { name: 'Vantage Racing', short: 'VAN', color: '#ffc72e', secondary: '#24306b', drivers: ['You', 'Luca Moretti'] },
+  { name: 'Corsa Rossa', short: 'COR', color: '#e8322f', secondary: '#ffffff', drivers: ['Enzo Ricci', 'Mateo Cruz'] },
+  { name: 'Aether Motorsport', short: 'AET', color: '#2f9bff', secondary: '#f4f4ff', drivers: ['Noah Blake', 'Kai Tanaka'] },
+  { name: 'Orion GP', short: 'ORI', color: '#8a4fe0', secondary: '#ffd23f', drivers: ['Alex Laurent', 'Oscar Berg'] },
+  { name: 'Solstice Formula', short: 'SOL', color: '#1fae74', secondary: '#ffffff', drivers: ['Leo Fischer', 'Sam Okafor'] }
 ];
 // Grip by condition. Every compound loses grip as the track gets wetter; the order
 // between compounds changes, so tire choice matters but rain is never faster than dry.
@@ -18,8 +18,9 @@ export const WEATHER = ['Clear', 'Overcast', 'Light rain', 'Heavy rain'];
 export const DEFAULT_POINTS = [[.18,.73,0],[.12,.51,0],[.18,.22,1],[.38,.13,5],[.57,.20,9],[.72,.13,8],[.88,.25,4],[.88,.48,1],[.73,.55,3],[.78,.75,7],[.61,.86,6],[.48,.73,2],[.34,.85,0]];
 export const PRESETS = [
   { id: 'verdant', name: 'Verdant International', location: 'THE LAKE DISTRICT', points: DEFAULT_POINTS, width: 13 },
-  { id: 'coastal', name: 'Costa Azure Circuit', location: 'THE MEDITERRANEAN COAST', points: [[.13,.72],[.13,.28],[.26,.15],[.75,.15],[.89,.29],[.75,.40],[.88,.65],[.74,.85],[.47,.72],[.29,.85],[.35,.54]], width: 14 },
-  { id: 'alpine', name: 'Alpine Ring', location: 'THE NORTHERN HIGHLANDS', points: [[.15,.7,0],[.2,.24,2],[.47,.13,16],[.8,.19,24],[.87,.47,15],[.65,.6,6],[.78,.82,12],[.48,.82,5],[.38,.52,0]], width: 12 }
+  { id: 'coastal', name: 'Costa Azure Circuit', location: 'THE MEDITERRANEAN COAST', points: [[.13,.48],[.13,.28],[.26,.15],[.75,.15],[.89,.29],[.75,.40],[.88,.65],[.74,.85],[.47,.72],[.29,.85],[.35,.54],[.13,.72]], width: 14 },
+  { id: 'alpine', name: 'Alpine Ring', location: 'THE NORTHERN HIGHLANDS', points: [[.17,.46,1],[.2,.24,2],[.47,.13,16],[.8,.19,24],[.87,.47,15],[.65,.6,6],[.78,.82,12],[.48,.82,5],[.38,.52,0],[.15,.7,0]], width: 12 },
+  { id: 'neon', name: 'Neon Bay Street Circuit', location: 'THE CITY AFTER DARK', points: [[.14,.72],[.14,.26],[.24,.13],[.46,.14],[.52,.28],[.66,.30],[.72,.15],[.86,.18],[.88,.44],[.72,.50],[.70,.66],[.87,.72],[.80,.87],[.52,.84],[.42,.68],[.32,.86],[.20,.86]], width: 13 }
 ];
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const mod = (n, m) => ((n % m) + m) % m;
@@ -63,5 +64,5 @@ export function tireGrip(type, weather, wear=0){
 }
 export function scoreSeason(results) { const pts=[25,18,15,12,10,8,6,4,2,1];const totals=Array(10).fill(0);results.forEach(r=>r.forEach((id,i)=>{if(id>=0&&id<10)totals[id]+=pts[i]||0;}));return totals; }
 // Lap times are only comparable within one physics model.
-export const PHYSICS_VERSION=3;
-export function defaultState(){return {version:1,physics:PHYSICS_VERSION,view:{camera:'chase',quality:'auto',intro:true,line:true,autoGas:false},audio:{muted:false,volume:.8},profile:{xp:0,races:0,wins:0,podiums:0,coached:false,daily:{last:'',streak:0}},tracks:structuredClone(PRESETS),selectedTrack:'verdant',car:{primary:'#d8ff36',secondary:'#222b25',accent:'#f4f6e9',number:27,pattern:'Split',rim:'#c5ccbf',finish:'Gloss',topSpeed:335,downforce:65,brakes:70,suspension:55},cars:{},race:{laps:3,weather:'Clear',tire:'medium',fuel:30,difficulty:50,damage:true,pitLap:0,pitTire:'hard'},season:{name:'2026 World Series',rounds:[{track:'verdant',weather:'Clear',laps:3,pits:[{lap:2,tire:'hard'}]},{track:'coastal',weather:'Light rain',laps:3,pits:[{lap:2,tire:'intermediate'}]},{track:'alpine',weather:'Overcast',laps:3,pits:[{lap:2,tire:'hard'}]}],results:[]},records:{}};}
+export const PHYSICS_VERSION=4;
+export function defaultState(){return {version:1,physics:PHYSICS_VERSION,view:{camera:'chase',quality:'auto',pixels:'classic',intro:true,line:true,autoGas:false},audio:{muted:false,volume:.8,music:.5},profile:{xp:0,races:0,wins:0,podiums:0,coached:false,daily:{last:'',streak:0}},tracks:structuredClone(PRESETS),selectedTrack:'verdant',car:{primary:'#ffc72e',secondary:'#24306b',accent:'#ffffff',number:27,pattern:'Split',rim:'#e8dcc0',finish:'Gloss',topSpeed:335,downforce:65,brakes:70,suspension:55},cars:{},race:{laps:3,weather:'Clear',tire:'medium',fuel:30,difficulty:50,damage:true,pitLap:0,pitTire:'hard'},season:{name:'2026 World Series',rounds:[{track:'verdant',weather:'Clear',laps:3,pits:[{lap:2,tire:'hard'}]},{track:'coastal',weather:'Light rain',laps:3,pits:[{lap:2,tire:'intermediate'}]},{track:'alpine',weather:'Overcast',laps:3,pits:[{lap:2,tire:'hard'}]}],results:[]},records:{}};}

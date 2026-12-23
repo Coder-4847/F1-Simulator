@@ -3,7 +3,7 @@ import {playerState,standings} from './race.js';
 import {drawRace,drawMap} from './render.js';
 import {damageDiagram} from './handling.js';
 
-export const splitControls=['W A S D to drive, C camera, B pit, R reset','Arrow keys to drive, L camera, P pit, Backspace reset'];
+export const splitControls=['W A S D to drive, E boost, C camera, B pit, R reset','Arrow keys to drive, . boost, L camera, P pit, Backspace reset'];
 export function splitMarkup(r){
   return `<div class="split-screen ${r.splitScreen}" id="split-screen">${[0,1].map(id=>`<section class="split-pane" aria-label="Player ${id+1} race view"><canvas id="split-canvas-${id}" aria-label="Player ${id+1} chase camera"></canvas><header class="split-top"><div><b>PLAYER ${id+1}</b><span id="split-position-${id}"></span></div><div id="split-timing-${id}"></div></header><div class="split-message" id="split-message-${id}"></div><div class="split-bottom"><div><strong class="split-speed" id="split-speed-${id}">0</strong><small> KM/H </small><b id="split-gear-${id}">N</b><div id="split-status-${id}"></div><div id="split-pit-${id}"></div></div><div class="damage-diagram" id="split-damage-${id}"></div><canvas class="split-map" id="split-map-${id}" aria-label="Player ${id+1} minimap"></canvas></div><footer>${splitControls[id]}</footer></section>`).join('')}<button class="split-pause" data-action="pause" aria-label="Pause both players">Pause</button><div id="race-overlay"></div></div>`;
 }
@@ -18,9 +18,9 @@ export function updateSplitHUD(r){
     set('position',` P${order.findIndex(car=>car.id===id)+1} · LAP ${Math.min(p.lap,r.config.laps)}/${r.config.laps}`);
     set('timing',`Lap ${formatTime(p.lapTime)} · Best ${formatTime(p.best)} · +${p.penalty||0}s`);
     set('speed',Math.round(Math.abs(c.speed)*3.6));set('gear',c.speed<-.05?'R':c.speed<1?'N':Math.min(8,Math.floor(c.speed/12)+1));
-    set('status',`${c.fuel.toFixed(1)} kg · ${c.tire} ${Math.round(100-c.wear)}% · ${c.surface||'asphalt'}`);
+    set('status',`${c.fuel.toFixed(1)} kg · ${c.tire} ${Math.round(100-c.wear)}% · boost ${Math.round((c.boost||0)*100)}%`);
     const stop=r.pitPlan.find(s=>s.lap>=p.lap&&!c.pitted.includes(s.lap));
-    set('pit',c.pitTime>0?`PIT ${c.pitTime.toFixed(1)}s`:p.pitRequested?'PIT REQUESTED':stop?`PIT LAP ${stop.lap}`:'NO PLANNED STOP');
+    set('pit',c.pit?.phase==='box'&&!c.pit.result?'PRESS GAS IN THE MIDDLE '+'·'.repeat(Math.round(c.pit.marker*8))+'█'+'·'.repeat(8-Math.round(c.pit.marker*8)):c.pit?'IN THE PITS':p.pitRequested?'PIT REQUESTED':stop?`PIT LAP ${stop.lap}`:'NO PLANNED STOP');
     set('message',c.retired?'RETIRED · waiting for other player':c.finished?'FINISHED · waiting for other player':r.countdown>0?Math.ceil(r.countdown):r.elapsed<p.messageUntil?p.message:'');
     document.querySelector(`#split-damage-${id}`).innerHTML=damageDiagram(c);
     drawMap(document.querySelector(`#split-map-${id}`),r.track,{cars:r.cars.map(car=>({...car,id:car.id===id?0:car.id===0?-1:car.id}))});

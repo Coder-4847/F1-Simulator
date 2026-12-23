@@ -74,7 +74,7 @@ test('wet tires outperform slicks in heavy rain and tire wear reduces grip',()=>
 test('throttle moves the car, consumes fuel and wears tires; brake slows it',()=>{const r=fixture('test'),p=r.cars[0];for(let i=0;i<200;i++)stepRace(r,new Set(['w']),.02);assert.ok(p.speed>10);assert.ok(p.distance>10);assert.ok(p.fuel<30);assert.ok(p.wear>0);const speed=p.speed;for(let i=0;i<50;i++)stepRace(r,new Set(['s']),.02);assert.ok(p.speed<speed);});
 test('pause and countdown do not advance race timing',()=>{const r=fixture();r.paused=true;stepRace(r,new Set(['w']),.05);assert.equal(r.elapsed,0);r.paused=false;r.countdown=2;stepRace(r,new Set(['w']),.05);assert.equal(r.elapsed,0);assert.equal(r.cars[0].distance,0);});
 test('lap crossing records a replay and completes the requested race distance',()=>{const r=fixture();r.config.laps=1;r.cars[0].distance=r.track.length-.1;r.cars[0].speed=30;r.elapsed=70;const records=[];stepRace(r,new Set(['w']),.02,v=>records.push(v));assert.equal(records.length,1);assert.equal(r.finished,true);assert.equal(r.lap,2);assert.ok(records[0].ghost.samples.length>=2);assert.equal(records[0].ghost.samples.at(-1).d,r.track.length);});
-test('planned pit stop changes tires, repairs wing and refuels exactly once',()=>{const r=fixture('race'),p=r.cars[0];r.pitPlan=[{lap:2,tire:'hard'}];p.distance=r.track.length+10;r.lap=2;p.fuel=2;p.wing=40;p.damage=30;stepRace(r,new Set(),.02);assert.ok(p.pitTime>0);for(let i=0;i<300;i++)stepRace(r,new Set(),.02);assert.equal(p.tire,'hard');assert.equal(p.wing,0);assert.ok(p.damage<30);assert.equal(p.fuel,30);assert.equal(p.pitTime<=0,true);assert.deepEqual(p.pitted,[2]);});
+test('planned pit stop changes tires, repairs wing and refuels exactly once',()=>{const r=fixture('race'),p=r.cars[0];r.pitPlan=[{lap:2,tire:'hard'}];p.distance=r.track.length-220;r.lap=1;p.speed=60;p.fuel=2;p.wing=40;p.damage=30;stepRace(r,new Set(),.02);assert.ok(p.pitTime>0);for(let i=0;i<2000&&p.pit;i++)stepRace(r,new Set(),.02);assert.equal(p.tire,'hard');assert.equal(p.wing,0);assert.ok(p.damage<30);assert.ok(Math.abs(p.fuel-30)<.01);assert.equal(p.pitTime,0);assert.deepEqual(p.pitted,[2]);});
 test('barrier contact damages the car unless damage is disabled',()=>{for(const enabled of [true,false]){const r=fixture('test'),p=r.cars[0];r.config.damage=enabled;p.offset=r.track.width/2+5;p.speed=40;resetWorld(r.track,p);p.heading+=Math.PI/2;p.travelHeading=p.heading;stepRace(r,new Set(),.02);assert.equal(p.damage>0,enabled);assert.ok(p.speed<40);}});
 test('recovery services an empty car without advancing track progress',()=>{const r=fixture('test'),p=r.cars[0];p.distance=100;p.fuel=0;r.elapsed=20;recover(r);assert.equal(p.distance,100);assert.equal(r.elapsed,25);for(let i=0;i<410;i++)stepRace(r,new Set(),.02);assert.equal(p.fuel,30);});
 test('championship points and completed-car order are stable',()=>{assert.deepEqual(scoreSeason([[0,1,2,3,4,5,6,7,8,9],[1,0,2,3,4,5,6,7,8,9]]).slice(0,3),[43,43,30]);const r=fixture();r.cars[2].finished=true;r.cars[2].finishTime=50;assert.equal(standings(r)[0].id,2);assert.equal(formatTime(91.234),'1:31.234');});
@@ -103,13 +103,13 @@ test('racing line is finite and changes from green to braking red with speed',()
 test('planned pits run once on specified laps, never each lap or during practice',()=>{
   const r=fixture();r.cars=r.cars.slice(0,1);r.config.laps=8;r.pitPlan=[{lap:2,tire:'hard'},{lap:4,tire:'medium'}];const p=r.cars[0];
   for(let lap=2;lap<=5;lap++){
-    p.distance=(lap-1)*r.track.length+10;p.offset=0;resetWorld(r.track,p);r.lap=lap;
+    p.distance=(lap-1)*r.track.length-220;p.offset=0;resetWorld(r.track,p);r.lap=lap-1;p.speed=60;
     stepRace(r,new Set(),.02);assert.equal(p.pitTime>0,[2,4].includes(lap));
-    for(let i=0;i<300;i++)stepRace(r,new Set(),.02);
+    for(let i=0;i<2000&&p.pit;i++)stepRace(r,new Set(),.02);
     assert.equal(p.pitTime,0);
   }
   assert.deepEqual(p.pitted,[2,4]);
-  for(const mode of ['test','ghost']){const practice=fixture(mode);practice.cars[0].distance=practice.track.length+10;stepRace(practice,new Set(),.02);assert.equal(practice.cars[0].pitTime,0);}
+  for(const mode of ['test','ghost']){const practice=fixture(mode);practice.cars[0].distance=practice.track.length-220;stepRace(practice,new Set(),.02);assert.equal(practice.cars[0].pitTime,0);}
 });
 test('S brakes through zero then reverses, W stops reverse before driving forwards',()=>{
   const r=fixture('test'),p=r.cars[0];p.speed=10;
@@ -179,10 +179,10 @@ test('split keyboard routes arrows to P2 only and retains all solo aliases',()=>
 test('split reset penalty, pit request and pit service belong to their player',()=>{
   const r=splitFixture(),p1=r.cars[0],p2=r.cars[1];r.cars.slice(2).forEach(c=>c.finished=true);
   const elapsed=r.elapsed;recover(r,1);assert.equal(r.elapsed,elapsed);assert.equal(r.player2.penalty,5);assert.equal(r.penalty||0,0);assert.equal(p2.pitTime,0);
-  r.player2.pitTire='wet';r.player2.pitFuel=47;p2.distance=r.track.length+10;r.player2.lap=2;resetWorld(r.track,p2);requestPit(r,1);
+  r.player2.pitTire='wet';r.player2.pitFuel=47;p2.distance=r.track.length-220;p2.speed=60;resetWorld(r.track,p2);requestPit(r,1);
   assert.equal(r.pitRequested,false);stepRace(r,new Set(['w']),.02);assert.ok(p2.pitTime>0);assert.equal(p1.pitTime,0);
-  for(let i=0;i<300;i++)stepRace(r,new Set(),.02);
-  assert.equal(p2.tire,'wet');assert.equal(p2.fuel,47);assert.equal(p1.tire,'medium');assert.equal(r.player2.pitRequested,false);
+  for(let i=0;i<2000&&p2.pit;i++)stepRace(r,new Set(),.02);
+  assert.equal(p2.tire,'wet');assert.ok(Math.abs(p2.fuel-47)<.01);assert.equal(p1.tire,'medium');assert.equal(r.player2.pitRequested,false);
   recover(r,0);assert.equal(r.penalty,5);assert.equal(r.player2.penalty,5);
 });
 test('split pause freezes both cars and finish waits for both players',()=>{
@@ -235,14 +235,14 @@ test('contact checks use world positions instead of nearby lap progress',()=>{
 });
 test('AI requests need-based service, repairs effectively and does not pit again immediately',()=>{
   const r=fixture();r.config.laps=12;r.pitPlan=[];r.cars[0].finished=true;r.cars=r.cars.slice(0,2);const c=r.cars[1];
-  c.distance=r.track.length+10;c.wear=80;c.wing=60;c.engine=70;c.suspension=80;resetWorld(r.track,c);
+  c.distance=2*r.track.length-220;c.speed=60;c.wear=80;c.wing=60;c.engine=70;c.suspension=80;resetWorld(r.track,c);
   assert.equal(aiPitNeed(r,c),'repairs');stepRace(r,new Set(),.02);assert.ok(c.pitTime>0);
-  for(let i=0;i<500;i++)stepRace(r,new Set(),.02);
-  assert.equal(c.pitTime,0);assert.ok(c.wear<2&&c.engine<30&&c.suspension<40&&c.wing===0);assert.equal(c.tire,'hard');assert.deepEqual(c.pitted,[2]);assert.equal(aiPitNeed(r,c),'');
+  for(let i=0;i<2000&&c.pit;i++)stepRace(r,new Set(),.02);
+  assert.equal(c.pitTime,0);assert.ok(c.wear<2&&c.engine<30&&c.suspension<40&&c.wing===0);assert.equal(c.tire,'hard');assert.deepEqual(c.pitted,[3]);assert.equal(aiPitNeed(r,c),'');
 });
 test('AI tire and fuel service responds to weather and avoids unnecessary final-sector stops',()=>{
-  const r=fixture();r.config.laps=10;r.pitPlan=[];r.weather='Heavy rain';r.cars[0].finished=true;r.cars=r.cars.slice(0,2);const c=r.cars[1];c.distance=r.track.length+10;c.wear=70;resetWorld(r.track,c);
+  const r=fixture();r.config.laps=10;r.pitPlan=[];r.weather='Heavy rain';r.cars[0].finished=true;r.cars=r.cars.slice(0,2);const c=r.cars[1];c.distance=2*r.track.length-220;c.wear=70;resetWorld(r.track,c);
   assert.equal(aiPitNeed(r,c),'tires');stepRace(r,new Set(),.02);assert.equal(c.nextTire,'wet');
-  c.pitTime=0;c.wear=0;c.fuel=1;assert.equal(aiPitNeed(r,c),'fuel');c.distance=r.track.length*r.config.laps-100;c.wear=80;assert.equal(aiPitNeed(r,c),'');
+  c.pitTime=0;c.pit=null;c.wear=0;c.fuel=1;assert.equal(aiPitNeed(r,c),'fuel');c.distance=r.track.length*r.config.laps-100;c.wear=80;assert.equal(aiPitNeed(r,c),'');
 });
 

@@ -25,7 +25,8 @@ document.querySelector('#run').onclick=async()=>{
   try{
     const state=defaultState();state.view.intro=false;state.records.verdant=benchmark();localStorage.setItem(key,JSON.stringify(state));await load();
     frame.contentWindow.addEventListener('error',e=>errors.push(e.message));
-    assert(doc().querySelector('#hero-car')?.width>0,'Dashboard and car preview render');
+    await sleep(400);assert(doc().querySelector('#hero-race')?.dataset.drawError==='0','Title screen shows a live race without WebGL errors');
+    assert(getComputedStyle(doc().querySelector('#hero-race')).imageRendering==='pixelated'&&doc().querySelector('#hero-race').height<420,'The picture is drawn small and scaled with hard pixels');
     click('[data-nav="tracks"]');click('[data-action="new-track"]');set('#track-name','Regression Circuit','input');
     const before=doc().querySelector('#editor-stats').textContent;
     click('[data-editor-mode="add"]');
@@ -37,13 +38,13 @@ document.querySelector('#run').onclick=async()=>{
     // Switching tools rebuilds the canvas: use fresh references for each gesture.
     const gesture=(from,to,cancel=false)=>{const c=doc().querySelector('#editor');const old=c.setPointerCapture;c.setPointerCapture=()=>{};for(const [type,p]of [['pointerdown',from],['pointermove',to],[cancel?'pointercancel':'pointerup',to]])c.dispatchEvent(new frame.contentWindow.PointerEvent(type,{pointerId:1,button:0,...spot(c,p),bubbles:true}));c.setPointerCapture=old;};
     gesture([.15,.7],[.2,.72]);click('[data-action="save-track"]');
-    assert(Math.abs(saved().tracks.at(-1).points[0][0]-.2)<.001,'Dragging a track node persists its new position');
-    click('[data-action="undo-track"]');click('[data-action="save-track"]');assert(Math.abs(saved().tracks.at(-1).points[0][0]-.15)<.001,'Undo restores dragged geometry');
-    gesture([.15,.7],[.22,.76],true);click('[data-action="save-track"]');assert(Math.abs(saved().tracks.at(-1).points[0][0]-.15)<.001,'Canceled drag leaves saved geometry unchanged');
-    click('[data-editor-mode="remove"]');gesture([.15,.7],[.15,.7]);click('[data-action="save-track"]');assert(saved().tracks.at(-1).points.length===8,'Removing a node persists');
-    click('[data-action="undo-track"]');click('[data-action="save-track"]');assert(saved().tracks.at(-1).points.length===9,'Undo restores removed node');
-    click('[data-editor-mode="move"]');gesture([.15,.7],[.2,.24]);click('[data-action="save-track"]');
-    assert(doc().querySelector('#toast').textContent.includes('apart')&&Math.abs(saved().tracks.at(-1).points[0][0]-.15)<.001,'Invalid duplicate nodes cannot overwrite a saved circuit');
+    assert(Math.abs(saved().tracks.at(-1).points.at(-1)[0]-.2)<.001,'Dragging a track node persists its new position');
+    click('[data-action="undo-track"]');click('[data-action="save-track"]');assert(Math.abs(saved().tracks.at(-1).points.at(-1)[0]-.15)<.001,'Undo restores dragged geometry');
+    gesture([.15,.7],[.22,.76],true);click('[data-action="save-track"]');assert(Math.abs(saved().tracks.at(-1).points.at(-1)[0]-.15)<.001,'Canceled drag leaves saved geometry unchanged');
+    click('[data-editor-mode="remove"]');gesture([.15,.7],[.15,.7]);click('[data-action="save-track"]');assert(saved().tracks.at(-1).points.length===9,'Removing a node persists');
+    click('[data-action="undo-track"]');click('[data-action="save-track"]');assert(saved().tracks.at(-1).points.length===10,'Undo restores removed node');
+    click('[data-editor-mode="move"]');gesture([.15,.7],[.17,.46]);click('[data-action="save-track"]');
+    assert(doc().querySelector('#toast').textContent.includes('apart')&&Math.abs(saved().tracks.at(-1).points.at(-1)[0]-.15)<.001,'Invalid duplicate nodes cannot overwrite a saved circuit');
     click('[data-action="undo-track"]');
     click('[data-studio="copy-code"]');const code=doc().querySelector('#share-code').value,length=doc().querySelector('#editor-stats').textContent;
     click('[data-template="0"]');assert(doc().querySelector('#editor-stats').textContent!==length,'Templates replace the layout');
@@ -65,9 +66,12 @@ document.querySelector('#run').onclick=async()=>{
     assert(doc().querySelector('#race-canvas').dataset.racingLine==='dynamic','Dynamic racing line renders');
     assert(doc().querySelectorAll('#damage-diagram [data-component]').length===5,'Car damage diagram shows five distinct components');
     assert([...doc().querySelectorAll('#damage-diagram [data-component]')].every(el=>el.getAttribute('fill')==='#54dc83'),'Undamaged car components are green');
-    for(const mode of ['far','halo','nose','tv','chase']){press('keydown','c');press('keyup','c');await sleep(120);assert(saved().view.camera===mode&&doc().querySelector('#race-canvas').dataset.drawError==='0','C switches to the '+mode+' camera');}
+    for(const mode of ['far','tcam','nose','tv','chase']){press('keydown','c');press('keyup','c');await sleep(120);assert(saved().view.camera===mode&&doc().querySelector('#race-canvas').dataset.drawError==='0','C switches to the '+mode+' camera');}
     press('keydown','s');await sleep(1800);press('keyup','s');assert(doc().querySelector('#hud-gear').textContent==='R','Holding S brakes then selects reverse');
     press('keydown','w');await sleep(1400);press('keyup','w');assert(doc().querySelector('#hud-gear').textContent!=='R'&&Number(doc().querySelector('#hud-speed').textContent)>0,'W stops reversing and drives forward');
+    press('keydown','w');await sleep(1200);const charge=()=>parseFloat(doc().querySelector('#boost-bar').style.width),full=charge();press('keydown','e');await sleep(900);press('keyup','e');press('keyup','w');assert(charge()<full,'Boost spends the battery');
+    press('keydown','f');press('keyup','f');await sleep(150);assert(doc().querySelector('#rewind-left').textContent==='x2'&&doc().querySelector('#race-screen-root').classList.contains('rewinding'),'F rewinds and uses one of three rewinds');
+    for(let i=0;i<80&&doc().querySelector('#race-screen-root').classList.contains('rewinding');i++)await sleep(100);assert(!doc().querySelector('#race-screen-root').classList.contains('rewinding'),'Rewind ends and hands back control');
     click('[data-action="pause"]');assert(doc().querySelector('#live-pit-tire'),'Pause exposes live tire and fuel strategy');
     set('#live-pit-tire','wet');set('#live-pit-fuel',47);click('[data-action="end-session"]');click('[data-nav="dashboard"]');
     click('[data-action="mute"]');assert(saved().audio.muted===true,'Mute is saved');click('[data-action="mute"]');

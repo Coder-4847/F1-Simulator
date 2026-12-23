@@ -23,9 +23,9 @@ Before pushing changes, run `npm test`, then manually run the browser checks and
 
 ## Implemented features
 
-- Procedural Formula car with front/rear wings, halo, slick tires, individual liveries, numbers, wheel finishes, four patterns, and OBJ/MTL export.
+- Procedural Formula car with front/rear wings, slick tires, individual liveries, numbers, wheel finishes, four patterns, and OBJ/MTL export.
 - Five fictional teams and ten drivers, including the player, with individual appearance and performance setups.
-- Track Studio for new circuits: move/add/remove nodes, undo, rename, set width, save, and test immediately. Three preset tracks are included.
+- Track Studio for new circuits: move/add/remove nodes, undo, rename, set width, save, and test immediately. Four preset tracks are included.
 - Grand Prix, unlimited Free Practice, and Time Trial with a saved best-lap ghost.
 - Direct world-space steering. The track does not steer the player automatically, and physics uses small time substeps to avoid jitter.
 - Swept barrier collision probes cover the car body, front/rear wings, and wheels. Barriers stay solid when mechanical damage is disabled.
@@ -69,9 +69,9 @@ Before pushing changes, run `npm test`, then manually run the browser checks and
 
 At this handoff:
 
-- All **73** Node simulation tests pass.
-- All **69** browser integration checks pass.
-- The AI completes all three preset circuits in clear and heavy-rain conditions.
+- All **86** Node simulation tests pass.
+- All **73** browser integration checks pass.
+- The AI completes every preset circuit in clear and heavy-rain conditions.
 - Barrier stress tests try 30-meter movements through both walls around every preset circuit.
 - Browser checks cover keyboard driving/braking, Track Studio persistence, all ten car setups, OBJ/MTL export, seasons, multi-stop strategy, weather, fuel, backup/import, ghosts, WebGL rendering, and reload persistence.
 
@@ -147,3 +147,15 @@ When resuming work, read this file and `README.md`, run both test suites, and pr
 - Share codes, imported files and saved circuits go through `cleanTrack` / `validPoint`, because they can come from strangers. Keep it that way for any new track field.
 - CrazyGames facts came from search results, since docs.crazygames.com was not reachable: SDK address, async `init()`, 50 MB initial download, 1,500 files, ads off in Basic Launch. The real SDK has never been loaded; only a stand-in was tested.
 - Not tested: real GPU or phone frame rate, a physical gamepad, and how the synthesized sound actually sounds.
+
+## Retro rebuild (2026-12-23)
+
+- Direction chosen by the owner: retro pixelated 3D, inspired by 1990s racers and modern racing-game features. No halo camera.
+- Rendering: `src/pixels.js` draws the scene to a small target (180/260/380 lines), then outlines, dithers and posterizes. Canvases need `image-rendering:pixelated`.
+- Pit lane: all geometry comes from `PIT` in `src/pit-lane.js` (meters from the start line). Boxes are 10 m apart so a car can pass an occupied box; closer spacing makes cars queue one by one. `c.pit.phase` is entry, box or exit. `tapPit` keeps a quick press until the next step.
+- `src/rewind.js` stores snapshots; any new car or race state that changes while driving must survive a rewind. Rewinding sets `invalidLap`.
+- `createRace(..., demo=true)` is a race of computer drivers, used on the title screen.
+- New presets reach old saves in `migrate()` only when `PHYSICS_VERSION` increases.
+- `store/` holds the CrazyGames upload. Rebuild the zip with `npm run build:crazygames` and copy it there after any game change.
+- Plan: the CrazyGames draft is prepared now. The owner submits it for review themself on January 10, 2027.
+- Still not tested: real GPU or phone frame rate, a physical gamepad, the real CrazyGames SDK, and how the sound actually sounds.

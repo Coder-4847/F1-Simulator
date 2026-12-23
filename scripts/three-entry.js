@@ -6,11 +6,11 @@ export {
   PerspectiveCamera,OrthographicCamera,DirectionalLight,HemisphereLight,PointLight,Fog,Color,Vector2,Vector3,Vector4,Matrix3,Matrix4,Quaternion,Euler,Plane,
   BufferGeometry,BufferAttribute,Float32BufferAttribute,InstancedBufferAttribute,InstancedBufferGeometry,
   BoxGeometry,PlaneGeometry,CylinderGeometry,ConeGeometry,SphereGeometry,IcosahedronGeometry,TorusGeometry,TubeGeometry,LatheGeometry,ExtrudeGeometry,CircleGeometry,
-  Shape,CatmullRomCurve3,CanvasTexture,DataTexture,
+  Shape,CatmullRomCurve3,CanvasTexture,DataTexture,DepthTexture,
   MeshStandardMaterial,MeshPhysicalMaterial,MeshBasicMaterial,MeshLambertMaterial,MeshDepthMaterial,ShaderMaterial,
   NeutralToneMapping,ACESFilmicToneMapping,NoToneMapping,SRGBColorSpace,LinearSRGBColorSpace,NoColorSpace,HalfFloatType,FloatType,UnsignedByteType,RGBAFormat,
-  PCFShadowMap,PCFSoftShadowMap,BasicShadowMap,RepeatWrapping,ClampToEdgeWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,
-  BackSide,FrontSide,DoubleSide,AdditiveBlending,NormalBlending,StaticDrawUsage,DynamicDrawUsage,MathUtils,RGBADepthPacking
+  PCFShadowMap,PCFSoftShadowMap,BasicShadowMap,RepeatWrapping,ClampToEdgeWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,NearestMipmapLinearFilter,
+  BackSide,FrontSide,DoubleSide,AdditiveBlending,NormalBlending,NoBlending,StaticDrawUsage,DynamicDrawUsage,MathUtils,RGBADepthPacking
 } from 'three';
 export {mergeGeometries,mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 export {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js';

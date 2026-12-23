@@ -1,13 +1,17 @@
 import * as T from '../vendor/three.js';
 import {angleDiff,atTrack,clamp,mod} from './core.js';
 import {RUNOFF} from './world.js';
-import {EYE} from './car-model.js';
+import {PIT,boxAt} from './pit-lane.js';
 
-export const CAMERAS=[['chase','Chase'],['far','Far chase'],['halo','Halo'],['nose','Nose'],['tv','TV']];
-export const onboard=mode=>mode==='halo'||mode==='nose';
+export const CAMERAS=[['chase','Chase'],['far','Far chase'],['tcam','Roll hoop'],['nose','Nose'],['tv','TV']];
+export const onboard=mode=>mode==='tcam'||mode==='nose';
+// Saved settings may name a camera that no longer exists.
+export const validCamera=mode=>CAMERAS.some(c=>c[0]===mode)?mode:'chase';
+// Pit visits have their own camera work, whichever camera the player drives with.
+export function pitView(car){const p=car.pit;return !p?'':p.phase==='box'?'box':p.phase==='entry'&&car.distance-p.line>PIT.wallFrom+6?'arrive':'';}
 const eye=new T.Vector3(),aim=new T.Vector3(),local=new T.Vector3();
 export function nextCamera(mode){return CAMERAS[(CAMERAS.findIndex(c=>c[0]===mode)+1)%CAMERAS.length][0];}
-const nearestTower=(track,distance)=>Math.round(distance/190)*190;
+const nearestTower=(track,distance)=>Math.round((distance-45)/190)*190+45;
 
 // state persists between frames; pose is the car's rendered position and heading in simulation axes.
 export function updateCamera(camera,state,race,car,rig,dt,lookBack=false){
@@ -21,11 +25,16 @@ export function updateCamera(camera,state,race,car,rig,dt,lookBack=false){
   let fov=60,near=.3,roll=0;
   if(onboard(mode)){
     // Parented to the sprung chassis so pitch, roll and bumps come through.
-    local.set(...(mode==='halo'?EYE:[0,.62,1.75]));state.sway+=(clamp((car.latAccel||0)*.0016,-.05,.05)-state.sway)*(1-Math.exp(-dt*6));
-    if(mode==='halo')local.x+=state.sway;
+    local.set(...(mode==='tcam'?[0,1.5,-.72]:[0,.72,2.05]));state.sway+=(clamp((car.latAccel||0)*.0016,-.05,.05)-state.sway)*(1-Math.exp(-dt*6));
     rig.chassis.updateWorldMatrix(true,false);eye.copy(local).applyMatrix4(rig.chassis.matrixWorld);
-    local.set(clamp(-(car.yawRate||0)*3.2,-2.6,2.6),mode==='halo'?.66:.5,lookBack?-12:14);aim.copy(local).applyMatrix4(rig.chassis.matrixWorld);
-    fov=(mode==='halo'?56:60)+fast*12;near=mode==='halo'?.06:.12;roll=-state.sway*.5;
+    local.set(clamp(-(car.yawRate||0)*3.2,-2.6,2.6),mode==='tcam'?.15:.42,lookBack?-12:14);aim.copy(local).applyMatrix4(rig.chassis.matrixWorld);
+    fov=62+fast*14;near=.12;roll=-state.sway*.5;
+  }else if(mode==='arrive'||mode==='box'){
+    // From above the pit wall: the car swings into its box, then the crew goes to work.
+    const side=PIT.side*(race.track.width/2+1.5),box=car.pit.line+boxAt(car.id),turn=mode==='box'?clamp(car.pit.time/3.4,0,1):0,put=(v,d,o,y)=>{const p=atTrack(race.track,d,o);v.set(-p.x,p.y+y,p.z);};
+    put(eye,box+(mode==='box'?5.4-turn*4.4:8),side,mode==='box'?2.7+turn*.7:2.3);
+    if(mode==='box')put(aim,box-.2,car.offset,.35);else aim.set(x,ground+.5,z);
+    if(state.shot&&!fresh)aim.copy(state.shot.lerp(aim,1-Math.exp(-dt*9)));else state.shot=aim.clone();fov=mode==='box'?56:clamp(2*Math.atan(3.6/eye.distanceTo(aim))*180/Math.PI,16,56);
   }else if(mode==='fly'){
     // Low flight along the circuit for the track builder preview.
     const d=(state.fly=(state.fly||0)+dt*52),a=atTrack(race.track,d-26),b=atTrack(race.track,d+34);
@@ -43,7 +52,7 @@ export function updateCamera(camera,state,race,car,rig,dt,lookBack=false){
   }else if(mode==='tv'){
     const track=race.track,limit=track.width/2+RUNOFF.wall+4;
     if(state.tower===null||Math.abs(car.distance-state.tower)>120||Math.abs(car.distance-state.tower)>105&&car.distance>state.tower)state.tower=nearestTower(track,car.distance+(speed>5?70:0));
-    const spot=atTrack(track,mod(state.tower,track.length)),side=Math.round(state.tower/190)%2?1:-1,offset=side*limit,height=3.2+Math.abs(Math.round(state.tower/190)%3)*1.6;
+    const spot=atTrack(track,mod(state.tower,track.length)),side=Math.round((state.tower-45)/190)%2?-1:1,offset=side*limit,height=3.2+Math.abs(Math.round((state.tower-45)/190)%3)*1.6;
     eye.set(-(spot.x+Math.cos(spot.yaw)*offset),spot.y+height,spot.z-Math.sin(spot.yaw)*offset);aim.set(x,ground+.7,z);
     const range=eye.distanceTo(aim);fov=clamp(2*Math.atan(5.2/range)*180/Math.PI,9,48);
     fov=state.fov=fresh?fov:(state.fov??fov)+(fov-(state.fov??fov))*(1-Math.exp(-dt*3));near=.5;
@@ -54,7 +63,7 @@ export function updateCamera(camera,state,race,car,rig,dt,lookBack=false){
     const yaw=state.yaw+(lookBack?Math.PI:0),back=(far?8.6:6.1)+state.pull+fast*.5,height=far?3.6:2.35;
     const behind=race.track.hilly?atTrack(race.track,car.distance-back*Math.cos(yaw-(car.trackYaw??yaw))).y:0;state.lift=fresh?ground:state.lift+(ground-state.lift)*(1-Math.exp(-dt*12));
     eye.set(x+Math.sin(yaw)*back,Math.max(state.lift,behind,ground-.6)+height,z-Math.cos(yaw)*back);aim.set(x-Math.sin(yaw)*5,state.lift+(car.slope||0)*4+(far?.2:.3),z+Math.cos(yaw)*5);
-    fov=(far?52:56)+fast*15;roll=clamp((car.yawRate||0)*speed*.0006,-.03,.03);
+    state.kick=(state.kick||0)+((car.boosting?9:0)-(state.kick||0))*(1-Math.exp(-dt*5));fov=(far?52:57)+fast*17+state.kick;roll=clamp((car.yawRate||0)*speed*.0006,-.03,.03);
   }
   camera.position.copy(eye);camera.position.x+=jx;camera.position.y+=jy;camera.up.set(0,1,0);camera.lookAt(aim.x+jy,aim.y+jx,aim.z);if(roll)camera.rotateZ(roll);
   if(Math.abs(camera.fov-fov)>.01||camera.near!==near){camera.fov=fov;camera.near=near;camera.updateProjectionMatrix();}

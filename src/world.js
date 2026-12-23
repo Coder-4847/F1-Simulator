@@ -1,4 +1,5 @@
 import {atTrack, angleDiff, clamp, mod} from './core.js';
+import {PIT,fromLine,inPitLane} from './pit-lane.js';
 
 // One source of truth for the rendered wall, runoff and collision footprint.
 export const RUNOFF = {curb: .85, verge: 1.6, wall: 8, wallHeight: 1.35, wallThickness: .4};
@@ -10,7 +11,8 @@ export const SURFACES = {
   grass: {grip: .55, drag: .09, wear: 2, loose: .25},
   gravel: {grip: .42, drag: .3, wear: 5, loose: 1}
 };
-export function surfaceAt(track, offset) {
+export function surfaceAt(track, offset, distance) {
+  if(distance!==undefined&&inPitLane(track,distance,offset))return 'asphalt';
   const outside=Math.abs(offset)-track.width/2;
   return outside<=0?'asphalt':outside<=RUNOFF.curb?'curb':outside<=RUNOFF.verge?'grass':'gravel';
 }
@@ -27,7 +29,10 @@ export function barrierSegments(track) {
       if(nx*((p.x+q.x-a[0]-b[0])/2)+nz*((p.z+q.z-a[2]-b[2])/2)<0){nx=-nx;nz=-nz;}
       walls.push({a,b,nx,nz,length,index:i,side});
     }
-  });wallsCache.set(track,walls);return walls;
+  });
+  // The pit wall separates the lane from the circuit. It can be hit from both sides.
+  track.samples.forEach((p,i)=>{const s=fromLine(track,p.s),q=track.samples[(i+1)%track.samples.length];if(s<PIT.wallFrom||s+p.seg>PIT.wallTo)return;const o=PIT.side*(track.width/2+1.95),a=edgePoint(p,o),b=edgePoint(q,o),dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz)||1;walls.push({a,b,nx:dz/length,nz:-dx/length,length,index:i,side:PIT.side,pit:true});});
+  wallsCache.set(track,walls);return walls;
 }
 export function projectTrack(track,x,z,reference=0) {
   const a=track.samples,index=atTrack(track,reference).index;let best=null,bestD=Infinity;
