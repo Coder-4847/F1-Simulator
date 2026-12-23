@@ -1,4 +1,4 @@
-import {angleDiff,clamp} from './core.js';
+import {angleDiff,atTrack,clamp} from './core.js';
 import {aeroLoad,brakingLimit,handlingGrip,lateralLimit,steeringRate} from './handling.js';
 import {SURFACES,surfaceAt,moveWithinBarriers} from './world.js';
 import {puddleAt} from './puddles.js';
@@ -24,7 +24,9 @@ export function stepCar(r,c,input,dt,impact){
   const treaded=c.tire==='wet'?.35:c.tire==='intermediate'?.6:1;
   const water=c.puddle*clamp((v-12)/45,0,1)*treaded;
   const kerbLoss=c.surface==='curb'?clamp((setup.suspension-40)*.0012,0,.07):0;
-  const contact=surface.grip*(1-water*.55)*(1-kerbLoss),grip=contact*handlingGrip(c,weather);
+  // Hills: gravity along the road, lighter over crests and heavier in dips.
+  const road=r.track.hilly?atTrack(r.track,c.distance):null,climb=road?road.slope*Math.cos(c.heading-road.yaw):0,press=road?clamp(1+road.crest*v*v*.05,.9,1.07):1;
+  const contact=press*surface.grip*(1-water*.55)*(1-kerbLoss),grip=contact*handlingGrip(c,weather);
   c.tow=slipstream(r,c);
 
   const top=setup.topSpeed/3.6*(1-c.engine*.005)*(1-c.damage*.0015);
@@ -45,8 +47,9 @@ export function stepCar(r,c,input,dt,impact){
   const slipLoss=Math.abs(Math.sin(angleDiff(c.heading,c.travelHeading)))*lateral*.55;
   const coast=driving<.05&&braking<.05?.6+v*.018:0;
   const longitudinal=(driving*engine-braking*stopping)/mass-ROLLING-dragK*v*v/mass-surface.drag*v-water*v*.09-slipLoss-coast;
+  const gravity=v>.5||driving>.05?-direction*9.81*climb/Math.sqrt(1+climb*climb):0;
   const before=c.speed;
-  c.speed=direction*Math.max(0,v+longitudinal*dt);
+  c.speed=direction*Math.max(0,v+(longitudinal+gravity)*dt);
   if(direction<0)c.speed=Math.max(-8,c.speed);
   c.throttle=driving;c.braking=braking;
 
@@ -70,6 +73,7 @@ export function stepCar(r,c,input,dt,impact){
   const vx=Math.sin(c.travelHeading)*c.speed+pushX,vz=Math.cos(c.travelHeading)*c.speed+pushZ;
   c.contactVX=pushX*fade;c.contactVZ=pushZ*fade;
   const hit=moveWithinBarriers(r.track,c,vx*dt,vz*dt,c.heading);
+  if(road){const at=atTrack(r.track,c.distance);c.y=at.y;c.slope=at.slope*Math.cos(c.heading-at.yaw);}
   if(hit.hit)scrapeWall(r,c,vx,vz,hit,impact);
 
   c.fuel=Math.max(0,c.fuel-Math.abs(c.speed)*dt*.0021*(.7+driving*.3));
@@ -81,7 +85,7 @@ export function stepCar(r,c,input,dt,impact){
 function scrapeWall(r,c,vx,vz,{nx,nz},impact){
   const into=-(vx*nx+vz*nz);if(into<=0)return;
   const tx=vx+nx*into,tz=vz+nz*into,along=Math.hypot(tx,tz),forward=tx*Math.sin(c.heading)+tz*Math.cos(c.heading);
-  c.wallHit=into;c.speed=Math.sign(forward||1)*Math.min(along*(1-clamp(into*.012,0,.5)),Math.abs(c.speed));
+  c.wallHit=into;c.thud=Math.max(c.thud||0,into);c.speed=Math.sign(forward||1)*Math.min(along*(1-clamp(into*.012,0,.5)),Math.abs(c.speed));
   if(along>2){
     const dir=Math.atan2(tx*Math.sign(forward||1),tz*Math.sign(forward||1));
     c.travelHeading=dir;c.heading+=angleDiff(dir,c.heading)*.12;

@@ -28,7 +28,7 @@ export function resolveCarContacts(r,dt,onImpact){
       // Bodywork absorbs most of a heavy hit: the struck car is never launched forward.
       const raw=(nx*f.x+nz*f.z)*impulse*sign,push=raw>7?7+(raw-7)*.12:raw,scale=raw>7?push/raw:1;
       const dx=nx*impulse*sign*scale,dz=nz*impulse*sign*scale,along=dx*f.x+dz*f.z;
-      c.speed+=along;c.contactVX=(c.contactVX||0)+dx-along*f.x;c.contactVZ=(c.contactVZ||0)+dz-along*f.z;
+      c.thud=Math.max(c.thud||0,Math.hypot(dx,dz)*1.5);c.speed+=along;c.contactVX=(c.contactVX||0)+dx-along*f.x;c.contactVZ=(c.contactVZ||0)+dz-along*f.z;
       // Resolve overlap gradually instead of a fixed sideways teleport.
       const correction=Math.min(dt*14.4,Math.max(0,depth-.005)*(1-Math.exp(-dt*70)))*weight/total;
       moveWithinBarriers(r.track,c,nx*correction*sign,nz*correction*sign,c.heading);

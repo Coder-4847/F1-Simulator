@@ -14,7 +14,7 @@ export function surfaceAt(track, offset) {
   const outside=Math.abs(offset)-track.width/2;
   return outside<=0?'asphalt':outside<=RUNOFF.curb?'curb':outside<=RUNOFF.verge?'grass':'gravel';
 }
-export function edgePoint(p,offset,y=0) {return [p.x+Math.cos(p.yaw)*offset,y,p.z-Math.sin(p.yaw)*offset];}
+export function edgePoint(p,offset,y=0) {return [p.x+Math.cos(p.yaw)*offset,y+(p.y||0),p.z-Math.sin(p.yaw)*offset];}
 const wallsCache=new WeakMap();
 export function barrierSegments(track) {
   if(wallsCache.has(track))return wallsCache.get(track);
@@ -85,7 +85,7 @@ export function moveWithinBarriers(track,car,dx,dz,heading=car.heading) {
   return {hit,nx,nz};
 }
 export function resetWorld(track,car) {
-  const p=atTrack(track,car.distance,car.offset);car.world={x:p.x,z:p.z};car.heading=p.yaw;car.travelHeading=p.yaw;car.steering=0;car.slip=0;car.contactVX=0;car.contactVZ=0;car.yawRate=0;car.yawSlip=0;
+  const p=atTrack(track,car.distance,car.offset);car.world={x:p.x,z:p.z};car.y=p.y||0;car.slope=p.slope||0;car.heading=p.yaw;car.travelHeading=p.yaw;car.steering=0;car.slip=0;car.contactVX=0;car.contactVZ=0;car.yawRate=0;car.yawSlip=0;
 }
 export function ghostPose(ghost,time,track) {
   const a=ghost?.samples;if(!a?.length||time>ghost.time)return null;

@@ -42,10 +42,10 @@ export function createEnvironment(renderer,scene,weather){
   scene.add(sun,sun.target,fill);renderer.toneMappingExposure=look.exposure;
   const direction=new T.Vector3(...look.sunDir).normalize();
   return {look,sun,dome,
-    follow(x,z,reach,mapSize){ // snap to shadow texels so edges do not shimmer
+    follow(x,y,z,reach,mapSize){ // snap to shadow texels so edges do not shimmer
       if(c.right!==reach){c.left=c.bottom=-reach;c.right=c.top=reach;c.updateProjectionMatrix();}
       const step=reach*2/mapSize*4;x=Math.round(x/step)*step;z=Math.round(z/step)*step;
-      sun.target.position.set(x,0,z);sun.position.set(x,0,z).addScaledVector(direction,130);
+      sun.target.position.set(x,y,z);sun.position.set(x,y,z).addScaledVector(direction,130);
     },
     dispose(){target.dispose();material.dispose();dome.geometry.dispose();sun.dispose();}};
 }

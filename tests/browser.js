@@ -23,19 +23,19 @@ function benchmark(){
 document.querySelector('#run').onclick=async()=>{
   checks=0;errors=[];out.textContent='Running...';frame.hidden=false;document.querySelector('.stage').hidden=true;
   try{
-    const state=defaultState();state.records.verdant=benchmark();localStorage.setItem(key,JSON.stringify(state));await load();
+    const state=defaultState();state.view.intro=false;state.records.verdant=benchmark();localStorage.setItem(key,JSON.stringify(state));await load();
     frame.contentWindow.addEventListener('error',e=>errors.push(e.message));
     assert(doc().querySelector('#hero-car')?.width>0,'Dashboard and car preview render');
     click('[data-nav="tracks"]');click('[data-action="new-track"]');set('#track-name','Regression Circuit','input');
     const before=doc().querySelector('#editor-stats').textContent;
     click('[data-editor-mode="add"]');
-    const canvas=doc().querySelector('#editor'),rect=canvas.getBoundingClientRect();
-    canvas.dispatchEvent(new frame.contentWindow.PointerEvent('pointerdown',{clientX:rect.left+rect.width*.32,clientY:rect.top+rect.height*.81,bubbles:true}));
+    const spot=(c,[u,v])=>{const r=c.getBoundingClientRect(),[s,x,y]=JSON.parse(c.dataset.view);return {clientX:r.left+x+u*s,clientY:r.top+y-v*s};},canvas=doc().querySelector('#editor');
+    canvas.dispatchEvent(new frame.contentWindow.PointerEvent('pointerdown',{...spot(canvas,[.32,.19]),bubbles:true}));
     assert(doc().querySelector('#editor-stats').textContent!==before,'Track builder inserts a node');
     click('[data-action="undo-track"]');assert(doc().querySelector('#editor-stats').textContent===before,'Track builder undo restores geometry');
     click('[data-editor-mode="move"]');
     // Switching tools rebuilds the canvas: use fresh references for each gesture.
-    const gesture=(from,to,cancel=false)=>{[from,to]=[from,to].map(([x,y])=>[x,1-y]);const c=doc().querySelector('#editor'),r=c.getBoundingClientRect();const old=c.setPointerCapture;c.setPointerCapture=()=>{};for(const [type,p]of [['pointerdown',from],['pointermove',to],[cancel?'pointercancel':'pointerup',to]])c.dispatchEvent(new frame.contentWindow.PointerEvent(type,{pointerId:1,button:0,clientX:r.left+r.width*p[0],clientY:r.top+r.height*p[1],bubbles:true}));c.setPointerCapture=old;};
+    const gesture=(from,to,cancel=false)=>{const c=doc().querySelector('#editor');const old=c.setPointerCapture;c.setPointerCapture=()=>{};for(const [type,p]of [['pointerdown',from],['pointermove',to],[cancel?'pointercancel':'pointerup',to]])c.dispatchEvent(new frame.contentWindow.PointerEvent(type,{pointerId:1,button:0,...spot(c,p),bubbles:true}));c.setPointerCapture=old;};
     gesture([.15,.7],[.2,.72]);click('[data-action="save-track"]');
     assert(Math.abs(saved().tracks.at(-1).points[0][0]-.2)<.001,'Dragging a track node persists its new position');
     click('[data-action="undo-track"]');click('[data-action="save-track"]');assert(Math.abs(saved().tracks.at(-1).points[0][0]-.15)<.001,'Undo restores dragged geometry');
@@ -44,7 +44,13 @@ document.querySelector('#run').onclick=async()=>{
     click('[data-action="undo-track"]');click('[data-action="save-track"]');assert(saved().tracks.at(-1).points.length===9,'Undo restores removed node');
     click('[data-editor-mode="move"]');gesture([.15,.7],[.2,.24]);click('[data-action="save-track"]');
     assert(doc().querySelector('#toast').textContent.includes('apart')&&Math.abs(saved().tracks.at(-1).points[0][0]-.15)<.001,'Invalid duplicate nodes cannot overwrite a saved circuit');
-    click('[data-action="undo-track"]');set('#editor-width',18,'input');click('[data-action="save-track"]');
+    click('[data-action="undo-track"]');
+    click('[data-studio="copy-code"]');const code=doc().querySelector('#share-code').value,length=doc().querySelector('#editor-stats').textContent;
+    click('[data-template="0"]');assert(doc().querySelector('#editor-stats').textContent!==length,'Templates replace the layout');
+    set('#share-code',code,'input');click('[data-studio="load-code"]');assert(doc().querySelector('#editor-stats').textContent===length&&doc().querySelector('#track-name').value==='Regression Circuit','A share code restores the same circuit');
+    gesture([.15,.7],[.15,.7]);set('#node-height',9,'input');assert(doc().querySelector('#editor-stats').textContent.includes('climb'),'Node height creates a hill');
+    click('[data-studio="preview"]');await sleep(900);assert(doc().querySelector('#track-preview').dataset.drawError==='0','3D preview renders without WebGL errors');click('[data-studio="preview"]');
+    set('#editor-width',18,'input');click('[data-action="save-track"]');
 
     assert(saved().tracks.at(-1).name==='Regression Circuit'&&saved().tracks.at(-1).width===18,'Custom circuit and width persist');
     click('[data-action="test-track"]');assert(doc().querySelector('#race-track').value===saved().selectedTrack,'Save and test selects the custom circuit');
@@ -64,7 +70,9 @@ document.querySelector('#run').onclick=async()=>{
     press('keydown','w');await sleep(1400);press('keyup','w');assert(doc().querySelector('#hud-gear').textContent!=='R'&&Number(doc().querySelector('#hud-speed').textContent)>0,'W stops reversing and drives forward');
     click('[data-action="pause"]');assert(doc().querySelector('#live-pit-tire'),'Pause exposes live tire and fuel strategy');
     set('#live-pit-tire','wet');set('#live-pit-fuel',47);click('[data-action="end-session"]');click('[data-nav="dashboard"]');
+    click('[data-action="mute"]');assert(saved().audio.muted===true,'Mute is saved');click('[data-action="mute"]');
     click('[data-nav="garage"]');
+    assert([...doc().querySelectorAll('#car-pattern option')].some(o=>o.disabled),'Unearned liveries are locked');
     for(let i=0;i<10;i++){set('#garage-car',i);set('#car-topSpeed',250+i,'input');set('#paint-primary','#35aaff','input');set('#car-pattern','Stripes');set('#car-number',30+i);}
     assert(saved().car.topSpeed===250&&saved().cars[9].topSpeed===259,'All ten cars keep independent performance setups');
     assert(saved().cars[9].primary==='#35aaff'&&saved().cars[9].number===39,'Livery, pattern and race number persist');

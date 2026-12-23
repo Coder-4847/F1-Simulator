@@ -47,7 +47,8 @@ export function stepRace(r,keys,dt,onLap=()=>{}){
     if(c.finished&&(driver||!c.aiFinished))continue;
     c.collisionCooldown=Math.max(0,c.collisionCooldown-dt);
     const input=driver?playerKeys(keys,c.id,Boolean(r.splitScreen)):new Set();
-    if(driver){const steerInput=(input.has('ArrowRight')||input.has('d')?1:0)-(input.has('ArrowLeft')||input.has('a')?1:0);driver.steer+=(steerInput-driver.steer)*(1-Math.exp(-dt*(steerInput?6.5:11)));if(Math.abs(driver.steer)<1e-4&&!steerInput)driver.steer=0;}
+    const pad=driver?keys.analog?.[c.id]:null;
+    if(driver){const steerInput=pad&&Math.abs(pad.steer)>.02?pad.steer:(input.has('ArrowRight')||input.has('d')?1:0)-(input.has('ArrowLeft')||input.has('a')?1:0);driver.steer+=(steerInput-driver.steer)*(1-Math.exp(-dt*(steerInput?(pad&&Math.abs(pad.steer)>.02?13:6.5):11)));if(Math.abs(driver.steer)<1e-4&&!steerInput)driver.steer=0;}
     const setup=c.setup;
     const lap=Math.max(1,Math.floor(c.distance/r.track.length)+1),progress=mod(c.distance,r.track.length);
     if(!driver&&!c.finished&&r.mode==='race')c.aiPitRequested ||= aiPitNeed(r,c);
@@ -63,8 +64,8 @@ export function stepRace(r,keys,dt,onLap=()=>{}){
     c.travelHeading??=c.heading;
     let control;
     if(driver){
-      const throttle=input.has('ArrowUp')||input.has('w'),brake=input.has('ArrowDown')||input.has('s')||input.has(' ');
-      control={steer:driver.steer,throttle:throttle&&!brake?1:0,brake:brake?1:0,forward:throttle,reverse:(input.has('s')||input.has('ArrowDown'))&&!throttle&&!input.has(' ')};
+      const hard=input.has('ArrowDown')||input.has('s')||input.has(' '),brake=hard?1:pad?.brake||0,gas=input.has('ArrowUp')||input.has('w')?1:Math.max(pad?.throttle||0,r.autoGas&&!brake?1:0),throttle=gas>.05;
+      control={steer:driver.steer,throttle:brake?0:gas,brake,forward:throttle,reverse:(input.has('s')||input.has('ArrowDown')||(pad?.brake||0)>.5)&&!throttle&&!input.has(' ')};
     }else{
       control=aiControl(r,c,dt);
       if(c.stuck>2.5)rejoin(r,c);

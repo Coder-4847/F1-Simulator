@@ -69,8 +69,8 @@ Before pushing changes, run `npm test`, then manually run the browser checks and
 
 At this handoff:
 
-- All **62** Node simulation tests pass.
-- All **63** browser integration checks pass.
+- All **73** Node simulation tests pass.
+- All **69** browser integration checks pass.
 - The AI completes all three preset circuits in clear and heavy-rain conditions.
 - Barrier stress tests try 30-meter movements through both walls around every preset circuit.
 - Browser checks cover keyboard driving/braking, Track Studio persistence, all ten car setups, OBJ/MTL export, seasons, multi-stop strategy, weather, fuel, backup/import, ghosts, WebGL rendering, and reload persistence.
@@ -79,8 +79,8 @@ At this handoff:
 
 - This is an arcade prototype, not a licensed or full soft-body physics simulation.
 - Custom tracks should not cross over themselves; self-intersecting racing corridors are unsupported.
-- WebGL support/hardware acceleration is required for the race view. Garage and maps use Canvas 2D.
-- There is no sound, online multiplayer, licensed F1 branding, detached debris, or soft-body deformation.
+- WebGL support/hardware acceleration is required for the race view. The garage uses WebGL too; maps use Canvas 2D.
+- There is no online multiplayer, licensed branding, detached debris, or soft-body deformation.
 - Forecasts are fixed for each race and best laps are not split by setup/weather class.
 
 ## Deployment
@@ -134,6 +134,16 @@ When resuming work, read this file and `README.md`, run both test suites, and pr
 - Axes: the simulation is left-handed (X right when facing +Z). The renderer negates X in `circuit-scene.js` and `scene.js`. Maps draw Z upward so they match.
 - Humans and AI both go through `stepCar`. `steeringRate` and `cornerLimit` must stay inverses, because the racing guide and AI braking depend on it.
 - Tire grip per condition is explicit in `TIRES` (`grip`, `damp`, `wet`). Tests require dry > light rain > heavy rain for every compound, by grip and by lap time.
-- `physics: 2` in the save marks the model lap records belong to. Increase `PHYSICS_VERSION` whenever lap times stop being comparable.
+- `physics` in the save (now 3) marks the model lap records belong to. Increase `PHYSICS_VERSION` whenever lap times stop being comparable.
 - Circuit surfaces are laid side by side at one height, never stacked, which is what removed the green-gravel flicker.
 - Frame rate has only been measured on a software renderer. Real GPU and phone performance still needs checking.
+
+## Phase 2 rebuild (2026-12-23)
+
+- `src/app.js` holds screens and the race loop. The click router maps `data-action` to `ACTIONS`. `startRace(options)` keeps its options in `replay` so "Race again" and "Restart" repeat the same event (daily, championship or first race).
+- Default race settings changed: rival skill 50, no planned stop.
+- `race.intro` counts down before the lights; `race.podium` switches the renderer to the podium. Neither exists in split screen.
+- `keys.analog[id]` carries touch and gamepad values into `stepRace`. The keyboard brake always wins.
+- Share codes, imported files and saved circuits go through `cleanTrack` / `validPoint`, because they can come from strangers. Keep it that way for any new track field.
+- CrazyGames facts came from search results, since docs.crazygames.com was not reachable: SDK address, async `init()`, 50 MB initial download, 1,500 files, ads off in Basic Launch. The real SDK has never been loaded; only a stand-in was tested.
+- Not tested: real GPU or phone frame rate, a physical gamepad, and how the synthesized sound actually sounds.

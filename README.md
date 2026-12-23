@@ -12,8 +12,8 @@ Open **http://localhost:5173**. Run the simulation checks with `npm test`.
 
 ## Included
 
-- **Track studio:** create, name, reshape, add/remove nodes, undo and save smooth closed circuits; set road width and test immediately. Three fictional tracks are included.
-- **Garage:** individual primary, secondary, accent and wheel colors, four livery patterns and numbers for every car. Rotate the 3D preview and export its colored OBJ/MTL geometry.
+- **Track studio:** drag nodes and curve handles, raise hills, choose kerbs, place scenery, pick a landscape, start from templates, and see problems marked on the map as you draw. Zoom, pan, undo, a live 3D flight, and share codes to swap circuits with friends. Three fictional tracks are included.
+- **Garage:** individual primary, secondary, accent and wheel colors, nine patterns, four paint finishes and numbers for every car. Rotate the 3D preview and export its colored OBJ/MTL geometry.
 - **Performance:** tune maximum speed, aerodynamic grip/drag, braking and suspension. Each car has its own performance settings and livery.
 - **Grand Prix:** player plus nine AI drivers, five fictional constructors, configurable laps and AI difficulty, position leaderboard and third-person HUD.
 - **Free practice / time trial:** unlimited laps, automatic best-lap recording, and an interpolated ghost of the best saved trajectory and heading. Recovery invalidates the current lap; editing circuit geometry or width clears its old record.
@@ -21,6 +21,9 @@ Open **http://localhost:5173**. Run the simulation checks with `npm test`.
 - **Conditions:** clear, overcast, light rain and heavy rain; soft, medium, hard, intermediate and wet tires with different grip and wear.
 - **Strategy:** fuel mass and consumption, planned and requested pit stops, compound changes, refueling and repairs.
 - **Championship:** multiple saved seasons with up to 24 custom rounds each, per-round laps, fuel, tires and fixed weather forecasts, randomized forecasts, multiple pit stops and saved driver points.
+- **Progression:** experience, levels, unlockable liveries, and one daily challenge that is the same for every player (UTC date).
+- **Sound:** engine, rivals, tires, wind, rain, crowd and impacts, all synthesized in `src/audio.js`. M mutes.
+- **First race:** new players start with one click and learn the controls while driving.
 - **Persistence:** automatic browser-local saves plus JSON export/import.
 
 ## Controls
@@ -35,13 +38,14 @@ Open **http://localhost:5173**. Run the simulation checks with `npm test`.
 | R | Recover with a five-second time penalty and immediate driving |
 | C | Change camera: chase, far chase, halo, nose, TV |
 | Q | Look back (hold) |
+| M | Sound on or off |
 | Escape | Pause and edit AI difficulty or the next pit service |
 
-Touch buttons are available on narrow screens. Planned stops apply to Grand Prix and championship races only, once on each specified lap from lap 2 onward. Practice and time trial have manual pit requests only. The HUD shows the next planned pit lap or NO PLANNED STOP. Tires, repairs and fuel are serviced while stopped alongside the track.
+Gamepads work for either player: triggers for throttle and brake, left stick to steer, Y camera, B pit, View reset, Menu pause. Touch screens get a steering pad and pedals. Settings has automatic acceleration, volume and graphics quality. Planned stops apply to Grand Prix and championship races only, once on each specified lap from lap 2 onward. Practice and time trial have manual pit requests only. The HUD shows the next planned pit lap or NO PLANNED STOP. Tires, repairs and fuel are serviced while stopped alongside the track.
 
 ## Scope
 
-This is an arcade prototype, not a Codemasters-equivalent physics simulation. The player controls world-space heading, throttle and brake; steering does not follow the track automatically. Physics runs in small substeps. Damage models front wing, engine and suspension performance and terminal retirement; severe damage removes the front wing visually. There is no soft-body deformation, detached debris, licensed content, online multiplayer or audio yet. Forecasts are fixed for each race. AI cars still racing are classified by progress when the player finishes. Best laps are not separated by weather or setup.
+This is an arcade prototype, not a Codemasters-equivalent physics simulation. The player controls world-space heading, throttle and brake; steering does not follow the track automatically. Physics runs in small substeps. Damage models front wing, engine and suspension performance and terminal retirement; severe damage removes the front wing visually. There is no soft-body deformation, detached debris, licensed content or online multiplayer. Forecasts are fixed for each race. AI cars still racing are classified by progress when the player finishes. Best laps are not separated by weather or setup.
 
 The renderer uses Three.js (WebGL 2) with sun shadows, image-based lighting, bloom, planar wet-road reflections, spray, rain, skid marks, sparks and an animated crowd. Every texture is painted in code, so there are no image assets. Graphics quality is Automatic, Low, Medium or High; Automatic lowers itself when frames are slow. Add `?quality=high` to the address to force a level. The car model is defined in `src/car-model.js` in meters, with Y up and +Z forward. Saved data lives under `apex-formula-v1` in browser local storage. Keep exported OBJ and MTL files in the same directory. A ready-to-use default model is also included in `assets/apex-v26.obj` and `assets/apex-v26.mtl`; regenerate it with `node scripts/export-model.mjs`.
 
@@ -55,15 +59,28 @@ The renderer uses Three.js (WebGL 2) with sun shadows, image-based lighting, blo
 - `src/world.js` — runoff geometry, swept barriers and ghost interpolation
 - `src/scene.js` — race renderer; `src/circuit-scene.js`, `src/environment.js`, `src/effects.js`, `src/cameras.js`, `src/quality.js`, `src/textures.js` — its parts
 - `src/car-model.js` — car geometry, liveries and OBJ export
+- `src/people.js`, `src/trees.js`, `src/terrain.js`, `src/scenery.js` — crowd, pit crew, podium, vegetation, hills and object placement
+- `src/track-studio.js`, `src/track-editor.js` — track builder screen; validation, templates and share codes
+- `src/audio.js`, `src/input.js`, `src/coach.js`, `src/progress.js`, `src/platform.js`, `src/ui.js` — sound, touch and gamepad, first-race lesson, progression, CrazyGames SDK, markup helpers
+- `scripts/build-crazygames.mjs` — builds the CrazyGames upload
+- `store/` — cover images for the store page
 - `src/render.js` — garage view and circuit maps
 - `src/app.js` — screens, input, persistence and orchestration
 - `scripts/three-entry.js` — what `vendor/three.js` contains and how to rebuild it
 
+## CrazyGames build
+
+```sh
+npm run build:crazygames
+```
+
+This writes `dist/apex-formula-crazygames.zip`, which adds the CrazyGames SDK tag to `index.html`. The normal site never loads that SDK. Ads are requested only between races, and rewarded ads only when the player asks for double XP. The game keeps working when the SDK is blocked.
+
 ## Verification
 
-`npm test` runs 62 regression checks in parallel, including a complete two-lap race, AI finishes on all three presets in clear/heavy-rain conditions, high-speed collisions around both walls, gravel effects, tire/fuel/pit behavior, retirement, and ghost/recovery handling.
+`npm test` runs 73 regression checks in parallel, including a complete two-lap race, AI finishes on all three presets in clear/heavy-rain conditions, high-speed collisions around both walls, gravel effects, tire/fuel/pit behavior, retirement, and ghost/recovery handling.
 
-Open `http://localhost:5173/tests/browser.html` and choose **Run UI checks** for 63 repeatable browser integration checks, including keyboard driving, custom tracks, all ten car setups, model export, season strategies, ghosts, and backup/import. They use the isolated `apex-formula-test` save, preserving your normal paddock. The same page provides visual scene checks by circuit, sector, weather, and ghost visibility. Custom self-intersecting circuits remain unsupported; keep the racing corridor clear of itself.
+Open `http://localhost:5173/tests/browser.html` and choose **Run UI checks** for 69 repeatable browser integration checks, including keyboard driving, custom tracks, all ten car setups, model export, season strategies, ghosts, and backup/import. They use the isolated `apex-formula-test` save, preserving your normal paddock. The same page provides visual scene checks by circuit, sector, weather, and ghost visibility. Custom self-intersecting circuits remain unsupported; keep the racing corridor clear of itself.
 
 ## Driving assists and AI
 
@@ -106,3 +123,9 @@ The split-screen pause menu has individually labeled tire/refuel settings and no
 - **AI:** drivers use the same physics as the player, follow the racing line, brake for corners, overtake, defend, leave room, and make occasional mistakes. Each has a personality in `src/ai.js`.
 - **Maps:** the minimap and track studio now show circuits the way they drive. They used to be mirrored. Saved circuits drive exactly as before.
 - **Lap records** set under the old physics are cleared once, because they are not comparable (`physics` in the save).
+
+## Hills, sound, interface and track studio (2026-12-23)
+
+- **Point format:** `[x, z, height m, handle x, handle z, kerb mode]`. Everything after `z` is optional, so older circuits still load.
+- **Hills** affect speed, grip over crests, cameras and scenery. Lap records were cleared again (`physics: 3`).
+- **Fonts** are bundled in `fonts/` (SIL Open Font License) instead of loading from Google.
